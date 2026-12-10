@@ -50,16 +50,23 @@ export function adminPhoto(id: string) {
   return env.DB.prepare(`${photoSelect} WHERE p.id = ?`).bind(id).first<Photo>();
 }
 
-export async function categoryCounts() {
-  const { results } = await env.DB.prepare(`SELECT category_id, COUNT(*) AS total FROM photos
-    GROUP BY category_id`).all<{ category_id: string; total: number }>();
-  return Object.fromEntries(results.map(({ category_id, total }) => [category_id, total]));
-}
-
 export function imageKey(id: string, variant: Variant) {
   return `${id}/${variant}.webp`;
 }
 
 export function originalKey(id: string) {
   return `${id}/original`;
+}
+
+/** Categorias com contagens e a fotografia mais recente de cada uma, para o painel. */
+export async function categorySummaries() {
+  const { results } = await env.DB.prepare(`SELECT c.*,
+      (SELECT COUNT(*) FROM photos p WHERE p.category_id = c.id) AS total,
+      (SELECT COUNT(*) FROM photos p WHERE p.category_id = c.id AND p.status = 'published') AS published,
+      (SELECT json_object('id', p.id, 'width', p.width, 'height', p.height) FROM photos p
+        WHERE p.category_id = c.id AND p.status != 'deleting'
+        ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS cover
+    FROM categories c ORDER BY c.name`)
+    .all<Category & { total: number; published: number; cover: string | null }>();
+  return results.map((row) => ({ ...row, cover: row.cover ? JSON.parse(row.cover) as { id: string; width: number; height: number } : null }));
 }

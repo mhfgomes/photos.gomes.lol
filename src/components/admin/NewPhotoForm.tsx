@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type DragEvent, type SubmitEvent } from 'react';
+import { navigate } from 'astro:transitions/client';
 import { ImageUp, LoaderCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { preparePhoto, readTechnicalFields, validateOriginal } from '@/lib/prepare-photo';
 import type { Category } from '@/lib/photo';
 import { PhotoFields, initialValues, type PhotoValues } from './PhotoFields';
+import { FormActions } from './FormActions';
 
 type Stage = 'idle' | 'preparing' | 'saving';
 
-export function NewPhotoForm({ categories, onCancel }: { categories: Category[]; onCancel: () => void }) {
+export function NewPhotoForm({ categories }: { categories: Category[] }) {
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [values, setValues] = useState<PhotoValues>(() => initialValues());
@@ -106,7 +108,7 @@ export function NewPhotoForm({ categories, onCancel }: { categories: Category[];
       }
       const { error } = await response.json() as { error?: string };
       if (!response.ok) throw new Error(error || 'Não foi possível guardar a fotografia.');
-      window.location.assign('/admin?guardado=1');
+      await navigate('/admin?guardado=foto-adicionada');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Tenta novamente.');
       setStage('idle');
@@ -114,20 +116,20 @@ export function NewPhotoForm({ categories, onCancel }: { categories: Category[];
   }
 
   return (
-    <form ref={formRef} action="/admin/guardar" method="post" onSubmit={submit}
-      className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
+    <form ref={formRef} action="/admin/guardar" method="post" data-astro-reload onSubmit={submit}
+      className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
       <input type="hidden" name="action" value="add-photo" />
 
-      <div className="lg:sticky lg:top-6 lg:self-start">
+      <div className="lg:sticky lg:top-8 lg:self-start">
         <label
           onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
           className={cn(
-            'relative grid min-h-64 cursor-pointer place-items-center rounded-md border border-dashed border-input bg-paper p-4 text-center transition-colors',
+            'relative grid min-h-72 cursor-pointer place-items-center rounded-md border border-dashed border-input bg-card p-6 text-center transition-colors hover:border-quiet sm:min-h-96',
             'has-[:focus-visible]:border-ink has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/15',
             dragging && 'border-ink bg-mat',
-            preview && 'border-solid bg-mat p-3',
+            preview && 'border-solid border-transparent bg-mat p-[6%] hover:border-transparent',
             busy && 'pointer-events-none opacity-70',
           )}
         >
@@ -135,40 +137,44 @@ export function NewPhotoForm({ categories, onCancel }: { categories: Category[];
             accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only"
             onChange={(event) => choose(event.target.files?.[0] ?? null)} />
           {preview ? (
-            <img src={preview} alt="Pré-visualização da fotografia escolhida" className="max-h-[60svh] w-auto max-w-full" />
+            <img src={preview} alt="Pré-visualização da fotografia escolhida"
+              className="max-h-[62svh] w-auto max-w-full shadow-[0_1px_2px_rgb(0_0_0/0.12)]" />
           ) : (
-            <span className="grid justify-items-center gap-2 text-sm">
-              <ImageUp className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-              <span className="font-medium">Escolhe ou arrasta uma imagem</span>
-              <span className="text-[13px] text-muted-foreground">JPEG, PNG, WebP ou AVIF, até 45 MB</span>
+            <span className="grid justify-items-center gap-2">
+              <ImageUp className="mb-2 size-7 text-quiet" strokeWidth={1.25} aria-hidden="true" />
+              <span className="text-[17px] font-medium tracking-[-0.01em]">Escolhe ou arrasta uma imagem</span>
+              <span className="text-[13px] text-quiet">JPEG, PNG, WebP ou AVIF, até 45 MB</span>
             </span>
           )}
         </label>
-        {file && (
-          <p className="mt-2 flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
-            <span className="truncate">{file.name}</span>
-            <Button type="button" variant="ghost" size="sm" disabled={busy}
+        {file ? (
+          <div className="mt-3 flex items-center justify-between gap-3 text-[13px]">
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{file.name}</span>
+              <span className="text-quiet num">{(file.size / 1024 / 1024).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} MB</span>
+            </span>
+            <Button type="button" variant="outline" size="sm" disabled={busy}
               onClick={() => { if (inputRef.current) inputRef.current.value = ''; choose(null); }}>
-              <X aria-hidden="true" /> Trocar
+              <X aria-hidden="true" /> Trocar imagem
             </Button>
+          </div>
+        ) : (
+          <p className="mt-3 max-w-[48ch] text-[13px] leading-snug text-quiet">
+            O original fica guardado em privado, com o EXIF intacto, e podes descarregá-lo mais tarde na ficha da fotografia.
           </p>
         )}
-        <p className="mt-2 text-[13px] text-muted-foreground">
-          A ficha técnica é preenchida a partir do EXIF. Podes descarregar o original pelo painel.
-        </p>
       </div>
 
-      <div className="grid gap-8">
+      <div className="grid gap-10">
         <PhotoFields categories={categories} values={values} onChange={setValue} idPrefix="nova"
           autoFilled={new Set(autoFilled.current.keys())} />
-        <div className="flex flex-wrap items-center gap-3 border-t pt-6">
-          <Button type="submit" disabled={busy}>
+        <FormActions message={message}>
+          <Button type="submit" size="lg" disabled={busy}>
             {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            {stage === 'preparing' ? 'A preparar a fotografia…' : stage === 'saving' ? 'A guardar a fotografia…' : 'Guardar fotografia'}
+            {stage === 'preparing' ? 'A preparar a fotografia…' : stage === 'saving' ? 'A guardar a fotografia…' : 'Adicionar fotografia'}
           </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Cancelar</Button>
-          <p aria-live="polite" className="text-sm text-destructive">{message}</p>
-        </div>
+          {!busy && <Button asChild variant="ghost" size="lg"><a href="/admin">Cancelar</a></Button>}
+        </FormActions>
       </div>
     </form>
   );

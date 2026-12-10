@@ -1,0 +1,69 @@
+---
+import { Monitor, Moon, Sun } from 'lucide-react';
+
+interface Props {
+  class?: string;
+}
+const { class: className = '' } = Astro.props;
+const options = [
+  { value: 'claro', label: 'Tema claro', Icon: Sun },
+  { value: 'escuro', label: 'Tema escuro', Icon: Moon },
+  { value: 'sistema', label: 'Tema do sistema', Icon: Monitor },
+] as const;
+---
+<fieldset class:list={['theme-control flex items-center rounded-full border p-0.5', className]}>
+  <legend class="sr-only">Tema</legend>
+  {options.map(({ value, label, Icon }) => (
+    <label title={label}
+      class="grid size-7 cursor-pointer place-items-center rounded-full text-quiet transition-colors hover:text-ink has-[:checked]:bg-mat has-[:checked]:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
+      <input type="radio" name="tema" value={value} class="sr-only" />
+      <span class="sr-only">{label}</span>
+      <Icon className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+    </label>
+  ))}
+</fieldset>
+<script is:inline>
+  // Corre logo a seguir ao controlo, antes do primeiro paint, para marcar a opção ativa.
+  (() => {
+    const root = document.documentElement;
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const inputs = (doc) => doc.querySelectorAll('.theme-control input[name="tema"]');
+
+    function syncTheme(doc, choice) {
+      const dark = choice === 'escuro' || (choice === 'sistema' && media.matches);
+      doc.documentElement.classList.toggle('dark', dark);
+      doc.documentElement.dataset.tema = choice;
+      doc.getElementById('theme-color')?.setAttribute('content', dark ? '#1d1d1b' : '#ebedf0');
+      for (const input of inputs(doc)) input.checked = input.value === choice;
+    }
+
+    function apply(choice) {
+      root.classList.add('theme-switching');
+      syncTheme(document, choice);
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
+    }
+
+    syncTheme(document, root.dataset.tema || 'sistema');
+    if (window.__temaPronto) return;
+    window.__temaPronto = true;
+
+    document.addEventListener('astro:before-swap', (event) => {
+      syncTheme(event.newDocument, root.dataset.tema || 'sistema');
+    });
+    document.addEventListener('change', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || !input.matches('.theme-control input[name="tema"]')) return;
+      try {
+        if (input.value === 'sistema') localStorage.removeItem('tema');
+        else localStorage.setItem('tema', input.value);
+      } catch {}
+      apply(input.value);
+    });
+    media.addEventListener('change', () => { if (root.dataset.tema === 'sistema') apply('sistema'); });
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'tema' || event.key === null) {
+        apply(event.newValue === 'claro' || event.newValue === 'escuro' ? event.newValue : 'sistema');
+      }
+    });
+  })();
+</script>

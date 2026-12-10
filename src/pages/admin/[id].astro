@@ -1,8 +1,10 @@
 ---
 import Admin from '../../layouts/Admin.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
 import { env } from 'cloudflare:workers';
 import { PhotoEditor } from '../../components/admin/PhotoEditor';
-import { adminPhoto, categories, originalKey } from '../../lib/gallery';
+import { adminPhoto, categories, originalKey, statusLabels } from '../../lib/gallery';
+import { ArrowUpRight, Download } from 'lucide-react';
 
 const photo = Astro.params.id && await adminPhoto(Astro.params.id);
 if (!photo) return Astro.rewrite('/404');
@@ -10,9 +12,33 @@ const [allCategories, original] = await Promise.all([
   categories(),
   photo.status === 'deleting' ? null : env.PHOTOS.head(originalKey(photo.id)),
 ]);
+const filename = original?.customMetadata?.filename;
+const statusClass = {
+  published: 'text-published',
+  draft: 'text-quiet',
+  deleting: 'text-danger',
+}[photo.status];
+const outline = 'inline-flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium transition-colors hover:bg-accent [&_svg]:size-4';
 ---
-<Admin title={photo.title}>
-  <nav class="mb-6 text-sm"><a href="/admin" class="text-quiet underline-offset-4 hover:text-ink hover:underline">Painel</a></nav>
-  <h1 class="mb-10 text-2xl font-[460] tracking-[-0.02em] [overflow-wrap:anywhere]">{photo.title}</h1>
-  <PhotoEditor client:load photo={photo} categories={allCategories} hasOriginal={Boolean(original)} />
+<Admin title={photo.title} section="fotografias">
+  <PageHeader title={photo.title} back={{ href: '/admin', label: 'Fotografias' }}>
+    <p slot="meta" class="mt-2 flex flex-wrap items-center gap-x-5 text-quiet">
+      <span class:list={['inline-flex items-center gap-1.5 font-medium', statusClass]}>
+        <span aria-hidden="true" class:list={['size-1.5 rounded-full', photo.status === 'draft' ? 'border border-current' : 'bg-current']}></span>
+        {statusLabels[photo.status]}
+      </span>
+      <a href={`/admin?categoria=${photo.category_slug}`} class="underline-offset-4 hover:text-ink hover:underline">{photo.category_name}</a>
+    </p>
+    <div slot="actions" class="flex flex-wrap gap-2">
+      {photo.status === 'published' && (
+        <a href={`/foto/${photo.slug}`} class={outline}>Ver na galeria <ArrowUpRight aria-hidden="true" /></a>
+      )}
+      {original && (
+        <a href={`/admin/originais/${photo.id}`} download class={outline} title={filename ? `Descarregar ${filename}` : undefined}>
+          <Download aria-hidden="true" /> Descarregar original
+        </a>
+      )}
+    </div>
+  </PageHeader>
+  <PhotoEditor client:load photo={photo} categories={allCategories} />
 </Admin>

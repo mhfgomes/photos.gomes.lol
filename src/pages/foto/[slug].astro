@@ -14,12 +14,17 @@ const { newer, older } = await neighbours(photo);
 </Site>
 
 <script>
+  import { navigate } from 'astro:transitions/client';
+
   // Setas do teclado para a fotografia anterior e seguinte.
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
     const rel = event.key === 'ArrowLeft' ? 'prev' : event.key === 'ArrowRight' ? 'next' : null;
     const link = rel && document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
-    if (link) window.location.assign(link.href);
+    if (link) {
+      event.preventDefault();
+      void navigate(link.href);
+    }
   });
 </script>

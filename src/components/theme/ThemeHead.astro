@@ -1,0 +1,22 @@
+---
+/**
+ * Aplica o tema antes do primeiro paint. A escolha fica em localStorage («claro», «escuro»);
+ * sem escolha guardada, segue o sistema.
+ */
+---
+<meta name="theme-color" content="#ebedf0" id="theme-color" />
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    let choice = 'sistema';
+    try {
+      const saved = localStorage.getItem('tema');
+      if (saved === 'claro' || saved === 'escuro') choice = saved;
+    } catch {}
+    const dark = choice === 'escuro'
+      || (choice === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
+    root.classList.toggle('dark', dark);
+    root.dataset.tema = choice;
+    document.getElementById('theme-color')?.setAttribute('content', dark ? '#1d1d1b' : '#ebedf0');
+  })();
+</script>

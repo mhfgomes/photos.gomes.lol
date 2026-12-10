@@ -1,0 +1,21 @@
+---
+interface Props {
+  title: string;
+  /** Ligação de regresso, por exemplo à lista de fotografias. */
+  back?: { href: string; label: string };
+}
+const { title, back } = Astro.props;
+---
+<header class="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-5 md:mb-12">
+  <div class="min-w-0 max-w-[48rem]">
+    {back && (
+      <a href={back.href} class="mb-3 inline-flex items-center gap-1.5 text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">
+        <svg aria-hidden="true" viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3 5 8l5 5" /></svg>
+        {back.label}
+      </a>
+    )}
+    <h1 class="text-[1.75rem] leading-[1.15] font-[460] tracking-[-0.025em] [overflow-wrap:anywhere] md:text-[2.125rem]">{title}</h1>
+    <slot name="meta" />
+  </div>
+  <slot name="actions" />
+</header>

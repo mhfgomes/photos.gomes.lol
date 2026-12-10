@@ -1,12 +1,48 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import { AdminDashboard } from '../../components/admin/AdminDashboard';
-import { adminPhotos, categories, categoryCounts } from '../../lib/gallery';
+import PageHeader from '../../components/admin/PageHeader.astro';
+import { PhotoLibrary, type LibraryFilters } from '../../components/admin/PhotoLibrary';
+import { EmptyPage } from '../../components/site/EmptyPage';
+import { adminPhotos, categories } from '../../lib/gallery';
+import { Plus } from 'lucide-react';
 
-const [photos, allCategories, counts] = await Promise.all([adminPhotos(), categories(), categoryCounts()]);
-const error = Astro.url.searchParams.get('erro');
-const saved = Astro.url.searchParams.has('guardado');
+const [photos, allCategories] = await Promise.all([adminPhotos(), categories()]);
+const published = photos.filter((photo) => photo.status === 'published').length;
+const drafts = photos.length - published;
+
+const params = Astro.url.searchParams;
+const estado = params.get('estado');
+const categoria = params.get('categoria') ?? '';
+const initialFilters: LibraryFilters = {
+  estado: estado === 'publicadas' || estado === 'rascunhos' ? estado : 'todas',
+  categoria: allCategories.some(({ slug }) => slug === categoria) ? categoria : '',
+  q: (params.get('q') ?? '').slice(0, 120),
+};
+const button = 'press-feedback inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/88 [&_svg]:size-4';
 ---
-<Admin title="Painel">
-  <AdminDashboard client:load photos={photos} categories={allCategories} counts={counts} error={error} saved={saved} />
+<Admin title="Fotografias" section="fotografias">
+  <PageHeader title="Fotografias">
+    {photos.length > 0 && (
+      <p slot="meta" class="mt-1.5 text-quiet num">
+        {published === 1 ? '1 publicada' : `${published} publicadas`}, {drafts === 1 ? '1 rascunho' : `${drafts} rascunhos`}
+      </p>
+    )}
+    {allCategories.length > 0 && photos.length > 0 && (
+      <a slot="actions" href="/admin/nova" class={button}><Plus aria-hidden="true" /> Adicionar fotografia</a>
+    )}
+  </PageHeader>
+
+  {photos.length > 0 ? (
+    <PhotoLibrary client:load photos={photos} categories={allCategories} initialFilters={initialFilters} />
+  ) : allCategories.length > 0 ? (
+    <EmptyPage title="Ainda não adicionaste fotografias.">
+      <p>Cada fotografia fica como rascunho até a publicares, por isso podes rever a ficha com calma.</p>
+      <a href="/admin/nova" class:list={[button, 'mt-6']}><Plus aria-hidden="true" /> Adicionar a primeira fotografia</a>
+    </EmptyPage>
+  ) : (
+    <EmptyPage title="Começa por criar uma categoria.">
+      <p>Cada fotografia pertence a uma categoria, que aparece na navegação da galeria.</p>
+      <a href="/admin/categorias" class:list={[button, 'mt-6']}>Criar uma categoria</a>
+    </EmptyPage>
+  )}
 </Admin>

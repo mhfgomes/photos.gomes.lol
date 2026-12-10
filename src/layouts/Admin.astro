@@ -1,10 +1,22 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import ThemeHead from '../components/theme/ThemeHead.astro';
+import ThemeControl from '../components/theme/ThemeControl.astro';
+import { flashFrom } from '../lib/admin-messages';
+import { CircleAlert, CircleCheck } from 'lucide-react';
 
 interface Props {
   title: string;
+  /** Área ativa na navegação do painel. */
+  section: 'fotografias' | 'categorias';
 }
-const { title } = Astro.props;
+const { title, section } = Astro.props;
+const { error, saved } = flashFrom(Astro.url);
+const areas = [
+  { id: 'fotografias', label: 'Fotografias', href: '/admin' },
+  { id: 'categorias', label: 'Categorias', href: '/admin/categorias' },
+] as const;
 ---
 <!doctype html>
 <html lang="pt-PT">
@@ -12,20 +24,59 @@ const { title } = Astro.props;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#f7f7f5" />
-    <title>{title} / Mário Gomes</title>
+    <ThemeHead />
+    <ClientRouter fallback="swap" />
+    <title>{title} / Painel / Mário Gomes</title>
     <link rel="icon" href="/favicon.svg" />
   </head>
   <body class="min-h-svh">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-3 focus:py-2">Saltar para o conteúdo</a>
-    <header class="border-b bg-card">
-      <div class="mx-auto flex h-14 max-w-[84rem] items-center justify-between gap-6 px-5 sm:px-8">
-        <a href="/admin" class="font-medium">Mário Gomes <span class="font-normal text-quiet">/ Painel</span></a>
-        <a href="/" class="text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">Ver galeria</a>
+    <header class="border-b">
+      <div class="mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-4 px-5 sm:gap-x-10 sm:px-8">
+        <a href="/admin" class="flex h-14 items-center gap-1.5 font-medium tracking-[-0.01em]">
+          Mário Gomes <span class="font-normal text-quiet">/ Painel</span>
+        </a>
+        <nav aria-label="Áreas do painel" class="order-last -mx-5 w-[calc(100%+2.5rem)] border-t px-5 sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0">
+          <ul class="grid grid-cols-2 sm:flex sm:gap-8">
+            {areas.map((area) => (
+              <li>
+                <a href={area.href} aria-current={section === area.id ? 'page' : undefined}
+                  class="-mb-px flex h-12 items-center justify-center border-b-2 border-transparent text-quiet transition-colors hover:text-ink aria-[current=page]:border-ink aria-[current=page]:font-medium aria-[current=page]:text-ink sm:h-14">
+                  {area.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div class="ml-auto flex items-center gap-3 sm:gap-5">
+          <a href="/" class="text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">Ver galeria</a>
+          <ThemeControl />
+        </div>
       </div>
     </header>
-    <main id="conteudo" class="mx-auto max-w-[84rem] px-5 py-10 sm:px-8 md:py-14">
+    <main id="conteudo" class="page-content mx-auto max-w-[84rem] px-5 pt-8 pb-24 sm:px-8 md:pt-12">
+      {(error || saved) && (
+        <div role={error ? 'alert' : 'status'}
+          class:list={['mb-8 flex items-start gap-3 rounded-md border px-4 py-3 text-sm',
+            error ? 'border-danger/35 text-danger' : 'border-published/30']}>
+          {error
+            ? <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            : <CircleCheck className="mt-0.5 size-4 shrink-0 text-published" aria-hidden="true" />}
+          <p class="font-medium">{error ?? saved}</p>
+        </div>
+      )}
       <slot />
     </main>
+    {(error || saved) && (
+      <script is:inline data-astro-rerun>
+        // A mensagem já foi mostrada; um refresh não a deve repetir.
+        (() => {
+          const url = new URL(location.href);
+          url.searchParams.delete('erro');
+          url.searchParams.delete('guardado');
+          history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        })();
+      </script>
+    )}
   </body>
 </html>

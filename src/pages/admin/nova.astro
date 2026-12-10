@@ -1,0 +1,23 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
+import { NewPhotoForm } from '../../components/admin/NewPhotoForm';
+import { EmptyPage } from '../../components/site/EmptyPage';
+import { categories } from '../../lib/gallery';
+
+const allCategories = await categories();
+---
+<Admin title="Adicionar fotografia" section="fotografias">
+  <PageHeader title="Adicionar fotografia" back={{ href: '/admin', label: 'Fotografias' }}>
+    {allCategories.length > 0 && (
+      <p slot="meta" class="mt-1.5 max-w-[60ch] text-quiet">Fica como rascunho até escolheres publicar.</p>
+    )}
+  </PageHeader>
+  {allCategories.length > 0 ? (
+    <NewPhotoForm client:load categories={allCategories} />
+  ) : (
+    <EmptyPage title="Precisas de uma categoria primeiro.">
+      <p>Cada fotografia pertence a uma categoria. <a href="/admin/categorias" class="text-ink underline underline-offset-4">Criar uma categoria</a></p>
+    </EmptyPage>
+  )}
+</Admin>

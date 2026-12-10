@@ -14,7 +14,7 @@ export function LeadPlate({ photo }: { photo: Photo }) {
             height={photo.height}
             fetchPriority="high"
             decoding="async"
-            className="plate-reveal block h-auto max-h-[80svh] w-auto max-w-full bg-mat"
+            className="block h-auto max-h-[80svh] w-auto max-w-full bg-mat"
           />
         </div>
         <Caption photo={photo} className="md:col-span-3" />
