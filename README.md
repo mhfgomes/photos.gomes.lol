@@ -28,12 +28,12 @@ npm run build
    npx wrangler d1 create photos-gomes-lol
    npx wrangler r2 bucket create photos-gomes-lol
    ```
-3. Copia o UUID da base de dados para `d1_databases[0].database_id` em `wrangler.jsonc`.
-4. No Cloudflare Zero Trust, cria uma aplicação Access do tipo **Self-hosted** para `photos.gomes.lol/admin` e `photos.gomes.lol/admin/*`. Na política **Allow**, inclui apenas o teu endereço de email. Podes usar o código de acesso por email como método de login. Preenche as variáveis em `wrangler.jsonc` com o domínio da equipa, por exemplo `a-tua-equipa.cloudflareaccess.com`, em `ACCESS_TEAM_DOMAIN` e o **Application Audience (AUD) Tag** em `ACCESS_AUD`.
+3. Copia `wrangler.jsonc` para `wrangler.production.jsonc` e preenche `d1_databases[0].database_id` com o UUID da base de dados. Este ficheiro fica fora do Git e o estado local continua a usar a configuração original.
+4. No Cloudflare Zero Trust, cria uma aplicação Access do tipo **Self-hosted** para `photos.gomes.lol/admin` e `photos.gomes.lol/admin/*`. Na política **Allow**, inclui apenas o teu endereço de email. Podes usar o código de acesso por email como método de login. Preenche as variáveis em `wrangler.production.jsonc` com o domínio da equipa, por exemplo `a-tua-equipa.cloudflareaccess.com`, em `ACCESS_TEAM_DOMAIN` e o **Application Audience (AUD) Tag** em `ACCESS_AUD`.
 5. Aplica a migração e publica.
    ```sh
-   npx wrangler d1 migrations apply DB --remote
-   npm run deploy
+   npx wrangler d1 migrations apply DB --remote --config wrangler.production.jsonc
+   PHOTOS_WRANGLER_CONFIG=wrangler.production.jsonc npm run deploy
    ```
 6. Abre o domínio e confirma que a galeria é pública e o painel pede autenticação.
 

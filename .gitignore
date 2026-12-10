@@ -2,6 +2,7 @@ node_modules/
 dist/
 .astro/
 .wrangler/
+wrangler.production.jsonc
 .env
 .env.*
 !.env.example
