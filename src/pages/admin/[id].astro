@@ -1,0 +1,14 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { PhotoEditor } from '../../components/admin/PhotoEditor';
+import { adminPhoto, categories } from '../../lib/gallery';
+
+const photo = Astro.params.id && await adminPhoto(Astro.params.id);
+if (!photo) return Astro.rewrite('/404');
+const allCategories = await categories();
+---
+<Admin title={photo.title}>
+  <nav class="mb-6 text-sm"><a href="/admin" class="text-quiet underline-offset-4 hover:text-ink hover:underline">Painel</a></nav>
+  <h1 class="mb-10 text-2xl font-[460] tracking-[-0.02em] [overflow-wrap:anywhere]">{photo.title}</h1>
+  <PhotoEditor client:load photo={photo} categories={allCategories} />
+</Admin>

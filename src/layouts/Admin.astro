@@ -1,0 +1,31 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#f7f7f5" />
+    <title>{title} / Mário Gomes</title>
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body class="min-h-svh">
+    <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-3 focus:py-2">Saltar para o conteúdo</a>
+    <header class="border-b bg-card">
+      <div class="mx-auto flex h-14 max-w-[84rem] items-center justify-between gap-6 px-5 sm:px-8">
+        <a href="/admin" class="font-medium">Mário Gomes <span class="font-normal text-quiet">/ Painel</span></a>
+        <a href="/" class="text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">Ver galeria</a>
+      </div>
+    </header>
+    <main id="conteudo" class="mx-auto max-w-[84rem] px-5 py-10 sm:px-8 md:py-14">
+      <slot />
+    </main>
+  </body>
+</html>

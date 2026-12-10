@@ -1,0 +1,30 @@
+---
+import Site from '../../layouts/Site.astro';
+import { PhotoSequence } from '../../components/site/PhotoSequence';
+import { EmptyPage } from '../../components/site/EmptyPage';
+import { categories, photoCount, publishedPhotos } from '../../lib/gallery';
+
+const allCategories = await categories();
+const current = allCategories.find(({ slug }) => slug === Astro.params.slug);
+if (!current) return Astro.rewrite('/404');
+const photos = await publishedPhotos(current.slug);
+---
+<Site title={current.name} current={current.slug}
+  description={`${current.name}: fotografias de Mário Gomes.`}>
+  {photos.length > 0 ? (
+    <>
+      <header class="mb-16 grid grid-cols-1 md:mb-28 md:grid-cols-12 md:gap-x-8">
+        <h1 class="text-[clamp(2.25rem,6vw,4.75rem)] leading-[0.95] font-[440] tracking-[-0.035em] md:col-span-8">{current.name}</h1>
+        <p class="mt-3 text-quiet md:col-span-4 md:mt-0 md:self-end md:text-right">{photoCount(photos.length)}</p>
+      </header>
+      <PhotoSequence photos={photos} showCategory={false} eagerCount={3} />
+    </>
+  ) : (
+    <>
+      <h1 class="sr-only">{current.name}</h1>
+      <EmptyPage title={`Ainda não há fotografias em ${current.name}.`}>
+        <p><a href="/" class="text-ink underline underline-offset-4">Ver todas as fotografias</a></p>
+      </EmptyPage>
+    </>
+  )}
+</Site>

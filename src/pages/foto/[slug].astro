@@ -1,0 +1,25 @@
+---
+import Site from '../../layouts/Site.astro';
+import { PhotoDetail } from '../../components/site/PhotoDetail';
+import { neighbours, publishedPhoto } from '../../lib/gallery';
+
+const photo = Astro.params.slug && await publishedPhoto(Astro.params.slug);
+if (!photo) return Astro.rewrite('/404');
+const { newer, older } = await neighbours(photo);
+---
+<Site title={photo.title} description={photo.caption || photo.title} current={photo.category_slug}>
+  {newer && <link slot="head" rel="prev" href={`/foto/${newer.slug}`} />}
+  {older && <link slot="head" rel="next" href={`/foto/${older.slug}`} />}
+  <PhotoDetail photo={photo} newer={newer} older={older} />
+</Site>
+
+<script>
+  // Setas do teclado para a fotografia anterior e seguinte.
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+    const rel = event.key === 'ArrowLeft' ? 'prev' : event.key === 'ArrowRight' ? 'next' : null;
+    const link = rel && document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+    if (link) window.location.assign(link.href);
+  });
+</script>

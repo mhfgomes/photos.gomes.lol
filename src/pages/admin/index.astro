@@ -1,0 +1,12 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { AdminDashboard } from '../../components/admin/AdminDashboard';
+import { adminPhotos, categories, categoryCounts } from '../../lib/gallery';
+
+const [photos, allCategories, counts] = await Promise.all([adminPhotos(), categories(), categoryCounts()]);
+const error = Astro.url.searchParams.get('erro');
+const saved = Astro.url.searchParams.has('guardado');
+---
+<Admin title="Painel">
+  <AdminDashboard client:load photos={photos} categories={allCategories} counts={counts} error={error} saved={saved} />
+</Admin>

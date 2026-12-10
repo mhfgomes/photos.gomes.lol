@@ -1,0 +1,11 @@
+---
+import Site from '../layouts/Site.astro';
+import { EmptyPage } from '../components/site/EmptyPage';
+Astro.response.status = 404;
+---
+<Site title="Página não encontrada">
+  <h1 class="sr-only">Página não encontrada</h1>
+  <EmptyPage title="Esta página não existe.">
+    <p>A ligação pode estar errada ou a fotografia já não estar publicada. <a href="/" class="text-ink underline underline-offset-4">Ver todas as fotografias</a></p>
+  </EmptyPage>
+</Site>
