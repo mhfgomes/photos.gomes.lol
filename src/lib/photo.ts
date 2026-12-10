@@ -41,6 +41,8 @@ export const statusLabels: Record<Photo['status'], string> = {
 
 export const variants = ['grelha', 'detalhe'] as const;
 export type Variant = (typeof variants)[number];
+export const maxOriginalBytes = 45 * 1024 * 1024;
+export const maxVariantBytes = 5 * 1024 * 1024;
 
 export function photoImage(id: string, variant: Variant, admin = false) {
   return `${admin ? '/admin' : ''}/imagens/${id}/${variant}.webp`;

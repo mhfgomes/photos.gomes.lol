@@ -1,9 +1,8 @@
 import { parse } from 'exifr';
-
-const maxOriginalSize = 45 * 1024 * 1024;
+import { maxOriginalBytes } from './photo';
 
 export function validateOriginal(file: File) {
-  if (file.size > maxOriginalSize) throw new Error('Escolhe uma imagem com até 45 MB.');
+  if (file.size > maxOriginalBytes) throw new Error('Escolhe uma imagem com até 45 MB.');
 }
 
 function clean(value: unknown): string {

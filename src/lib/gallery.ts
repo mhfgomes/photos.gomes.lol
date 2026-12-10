@@ -59,3 +59,7 @@ export async function categoryCounts() {
 export function imageKey(id: string, variant: Variant) {
   return `${id}/${variant}.webp`;
 }
+
+export function originalKey(id: string) {
+  return `${id}/original`;
+}

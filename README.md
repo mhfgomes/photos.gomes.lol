@@ -39,6 +39,6 @@ npm run build
 
 ## Adicionar uma fotografia
 
-No painel, escolhe **Adicionar fotografia** e carrega um JPEG, PNG, WebP ou AVIF até 45 MB. O browser sugere os campos que encontra no EXIF e gera dois WebP com até 800 e 2200 píxeis no lado maior. O Worker guarda essas duas versões no R2. Os originais ficam contigo.
+No painel, escolhe **Adicionar fotografia** e carrega um JPEG, PNG, WebP ou AVIF até 45 MB. O browser sugere os campos que encontra no EXIF e gera dois WebP com até 800 e 2200 píxeis no lado maior. O Worker guarda as duas versões WebP e o ficheiro original no R2 privado. Na ficha da fotografia no painel, escolhe **Descarregar original** para obter o ficheiro tal como foi carregado, com o EXIF original.
 
-Escolhe **Publicada** para mostrar a fotografia na galeria, ou **Rascunho** para a manter apenas no painel. Mudar uma fotografia para rascunho também retira os ficheiros do acesso público. Apagar definitivamente remove as duas versões do R2 e a ficha do D1. Para remover uma categoria que ainda tem fotografias, move-as primeiro para outra categoria.
+Escolhe **Publicada** para mostrar a fotografia na galeria, ou **Rascunho** para a manter apenas no painel. Mudar uma fotografia para rascunho também retira os ficheiros do acesso público. Apagar definitivamente remove o original e as duas versões do R2, bem como a ficha do D1. Para remover uma categoria que ainda tem fotografias, move-as primeiro para outra categoria.

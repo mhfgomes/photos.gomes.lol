@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { imageSize } from 'image-size';
-import { imageKey, slugify, technicalFields, variants, type Variant } from './gallery';
+import { imageKey, originalKey, slugify, technicalFields, variants, type Variant } from './gallery';
+import { maxOriginalBytes, maxVariantBytes } from './photo';
 
 class FormError extends Error {}
 
@@ -29,7 +30,7 @@ async function photoFields(form: FormData) {
 async function readVariant(form: FormData, variant: Variant) {
   const file = form.get(variant);
   const limit = variant === 'grelha' ? 800 : 2200;
-  if (!(file instanceof File) || file.type !== 'image/webp' || file.size > 5 * 1024 * 1024) {
+  if (!(file instanceof File) || file.type !== 'image/webp' || file.size > maxVariantBytes) {
     throw new FormError('Não foi possível preparar a imagem em WebP.');
   }
 
@@ -52,6 +53,11 @@ function photoStatus(form: FormData) {
 }
 
 async function addPhoto(form: FormData) {
+  const original = form.get('original');
+  if (!(original instanceof File) || !original.size || original.size > maxOriginalBytes) {
+    throw new FormError('Carrega um ficheiro original com até 45 MB.');
+  }
+
   const fields = await photoFields(form);
   const [detail, grid] = await Promise.all([
     readVariant(form, 'detalhe'), readVariant(form, 'grelha'),
@@ -60,11 +66,14 @@ async function addPhoto(form: FormData) {
   const slug = `${slugify(fields[0]) || 'foto'}-${id.slice(0, 8)}`;
   const status = photoStatus(form);
   const keys = variants.map((variant) => imageKey(id, variant));
+  const originalPath = originalKey(id);
+  const filename = original.name.replace(/[/\\\p{Cc}]/gu, '_').slice(0, 180).toWellFormed();
   const options = { httpMetadata: { contentType: 'image/webp' } };
 
   try {
     await env.PHOTOS.put(keys[0], grid.bytes, options);
     await env.PHOTOS.put(keys[1], detail.bytes, options);
+    await env.PHOTOS.put(originalPath, original, { customMetadata: { filename } });
     await env.DB.prepare(`INSERT INTO photos
       (id, slug, title, category_id, caption, alt, camera, lens, aperture, focal_length,
         shutter, iso, width, height, status, published_at)
@@ -73,7 +82,7 @@ async function addPhoto(form: FormData) {
   } catch (error) {
     try {
       const row = await env.DB.prepare('SELECT id FROM photos WHERE id = ?').bind(id).first();
-      if (!row) await env.PHOTOS.delete(keys);
+      if (!row) await env.PHOTOS.delete([...keys, originalPath]);
     } catch (cleanupError) {
       console.error('Falha ao reconciliar o upload', id, cleanupError);
     }
@@ -98,7 +107,7 @@ async function deletePhoto(form: FormData) {
   const result = await env.DB.prepare("UPDATE photos SET status = 'deleting' WHERE id = ?")
     .bind(id).run();
   if (!result.meta.changes) return;
-  await env.PHOTOS.delete(variants.map((variant) => imageKey(id, variant)));
+  await env.PHOTOS.delete([...variants.map((variant) => imageKey(id, variant)), originalKey(id)]);
   await env.DB.prepare("DELETE FROM photos WHERE id = ? AND status = 'deleting'").bind(id).run();
 }
 

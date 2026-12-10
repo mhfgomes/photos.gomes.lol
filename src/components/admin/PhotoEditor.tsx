@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Download, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -7,7 +7,13 @@ import { photoImage, shortDate, statusLabels, type Category, type Photo } from '
 import { PhotoFields, initialValues, type PhotoValues } from './PhotoFields';
 import { ConfirmSubmit } from './ConfirmSubmit';
 
-export function PhotoEditor({ photo, categories }: { photo: Photo; categories: Category[] }) {
+interface PhotoEditorProps {
+  photo: Photo;
+  categories: Category[];
+  hasOriginal: boolean;
+}
+
+export function PhotoEditor({ photo, categories, hasOriginal }: PhotoEditorProps) {
   const [values, setValues] = useState<PhotoValues>(() => initialValues(photo));
   const deleting = photo.status === 'deleting';
   const setValue = <K extends keyof PhotoValues>(name: K, value: PhotoValues[K]) =>
@@ -31,11 +37,18 @@ export function PhotoEditor({ photo, categories }: { photo: Photo; categories: C
           <dt className="text-muted-foreground">Tamanho</dt>
           <dd className="num">{photo.width} × {photo.height} px</dd>
         </dl>
-        {photo.status === 'published' && (
-          <Button asChild variant="outline" size="sm" className="mt-4">
-            <a href={`/foto/${photo.slug}`}>Ver na galeria <ArrowUpRight aria-hidden="true" /></a>
-          </Button>
-        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {photo.status === 'published' && (
+            <Button asChild variant="outline" size="sm">
+              <a href={`/foto/${photo.slug}`}>Ver na galeria <ArrowUpRight aria-hidden="true" /></a>
+            </Button>
+          )}
+          {hasOriginal && (
+            <Button asChild variant="outline" size="sm">
+              <a href={`/admin/originais/${photo.id}`}><Download aria-hidden="true" /> Descarregar original</a>
+            </Button>
+          )}
+        </div>
       </aside>
 
       <div className="grid gap-10">
@@ -58,7 +71,7 @@ export function PhotoEditor({ photo, categories }: { photo: Photo; categories: C
         <section className="rounded-md border border-destructive/25 p-4" aria-labelledby="apagar">
           <h2 id="apagar" className="text-sm font-medium">Apagar fotografia</h2>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Remove as duas versões guardadas e a ficha. O original no teu computador não é afetado.
+            Remove a ficha, as versões WebP e o ficheiro original guardado no R2.
           </p>
           <ConfirmSubmit
             fields={{ action: 'delete-photo', id: photo.id }}

@@ -92,6 +92,7 @@ export function NewPhotoForm({ categories, onCancel }: { categories: Category[];
       await pendingExif.current;
       const { grelha, detalhe } = await preparePhoto(file);
       const data = new FormData(form);
+      data.set('original', file);
       data.set('grelha', grelha, 'grelha.webp');
       data.set('detalhe', detalhe, 'detalhe.webp');
       setStage('saving');
@@ -153,7 +154,7 @@ export function NewPhotoForm({ categories, onCancel }: { categories: Category[];
           </p>
         )}
         <p className="mt-2 text-[13px] text-muted-foreground">
-          A ficha técnica é preenchida a partir do EXIF. O original fica no teu computador; a galeria recebe duas cópias em WebP.
+          A ficha técnica é preenchida a partir do EXIF. Podes descarregar o original pelo painel.
         </p>
       </div>
 
