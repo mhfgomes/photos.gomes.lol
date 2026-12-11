@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, LoaderCircle, Plus, Search, X } from 'lucide-react';
+import { Braces, Check, LoaderCircle, Plus, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   equipmentSpecLabelLimit, equipmentSpecLimit, equipmentSpecValueLimit,
   type EquipmentKind, type EquipmentSpec,
@@ -35,6 +36,45 @@ type Lookup =
 
 const labelKey = (label: string) => label.trim().toLocaleLowerCase('pt-PT');
 
+function parseSpecsJson(text: string): EquipmentSpec[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('O JSON é inválido. Confirma as aspas e as vírgulas.');
+  }
+  if (!data || typeof data !== 'object') {
+    throw new Error('Usa um objeto de nomes e valores ou uma lista de pares label e value.');
+  }
+
+  const entries: unknown[] = Array.isArray(data)
+    ? data
+    : Object.entries(data).map(([label, value]) => ({ label, value }));
+  if (!entries.length) throw new Error('Inclui pelo menos uma especificação no JSON.');
+  if (entries.length > equipmentSpecLimit) {
+    throw new Error(`O JSON pode ter até ${equipmentSpecLimit} especificações.`);
+  }
+
+  const labels = new Set<string>();
+  return entries.map((entry, index) => {
+    const pair = entry as Partial<Record<'label' | 'value', unknown>> | null;
+    const label = typeof pair?.label === 'string' ? pair.label.trim() : '';
+    const value = typeof pair?.value === 'string' ? pair.value.trim()
+      : typeof pair?.value === 'number' && Number.isFinite(pair.value) ? String(pair.value) : '';
+    const position = index + 1;
+    if (!label || !value || /[\r\n]/.test(label) || /[\r\n]/.test(value)) {
+      throw new Error(`Na entrada ${position}, usa um nome e um valor numa única linha.`);
+    }
+    if (label.length > equipmentSpecLabelLimit || value.length > equipmentSpecValueLimit) {
+      throw new Error(`Na entrada ${position}, o nome pode ter até ${equipmentSpecLabelLimit} caracteres e o valor até ${equipmentSpecValueLimit}.`);
+    }
+    const key = labelKey(label);
+    if (labels.has(key)) throw new Error(`«${label}» aparece mais de uma vez no JSON.`);
+    labels.add(key);
+    return { label, value };
+  });
+}
+
 let nextKey = 0;
 const toRow = (spec: EquipmentSpec): Row => ({ ...spec, key: nextKey++ });
 
@@ -58,7 +98,12 @@ export function EquipmentSpecs({
   const [query, setQuery] = useState<string | null>(null);
   const [lookup, setLookup] = useState<Lookup>({ state: 'idle' });
   const [announcement, setAnnouncement] = useState('');
+  const [jsonText, setJsonText] = useState<string | null>(null);
+  const [jsonError, setJsonError] = useState('');
+  const [jsonNotice, setJsonNotice] = useState('');
   const listRef = useRef<HTMLUListElement>(null);
+  const jsonButton = useRef<HTMLButtonElement>(null);
+  const jsonInput = useRef<HTMLTextAreaElement>(null);
   const focusRow = useRef<number | null>(null);
   const request = useRef<AbortController | null>(null);
   const searchText = query ?? name;
@@ -107,6 +152,35 @@ export function EquipmentSpecs({
     const neighbour = next[index] ?? next[index - 1];
     if (neighbour) focusRow.current = neighbour.key;
     else requestAnimationFrame(() => document.getElementById(`${id}-specs-adicionar`)?.focus());
+  }
+
+  function closeJson() {
+    setJsonText(null);
+    setJsonError('');
+    jsonButton.current?.focus();
+  }
+
+  function importJson(text: string) {
+    try {
+      const specs = parseSpecsJson(text);
+      const existing = rows.filter(({ label, value }) => label.trim() || value.trim());
+      const labels = new Set(existing.map(({ label }) => labelKey(label)));
+      const additions = specs.filter(({ label }) => !labels.has(labelKey(label)));
+      const ignored = specs.length - additions.length;
+      if (existing.length + additions.length > equipmentSpecLimit) {
+        throw new Error(`A ficha só tem espaço para mais ${equipmentSpecLimit - existing.length} especificações. Reduz a lista no JSON ou retira linhas da ficha.`);
+      }
+
+      if (additions.length) setRows([...existing, ...additions.map(toRow)]);
+      const added = additions.length === 1 ? '1 especificação adicionada.' : `${additions.length} especificações adicionadas.`;
+      const preserved = ignored === 1 ? ' 1 campo existente mantido.'
+        : ignored > 1 ? ` ${ignored} campos existentes mantidos.` : '';
+      setJsonNotice(additions.length ? added + preserved : 'Todos os nomes do JSON já existem na ficha.');
+      closeJson();
+    } catch (error) {
+      setJsonError(error instanceof Error ? error.message : 'Não foi possível ler o JSON.');
+      jsonInput.current?.focus();
+    }
   }
 
   async function search() {
@@ -247,6 +321,18 @@ export function EquipmentSpecs({
           disabled={disabled || rows.length >= equipmentSpecLimit} className="-ml-2.5 text-quiet hover:text-ink">
           <Plus aria-hidden="true" /> Adicionar especificação
         </Button>
+        <Button ref={jsonButton} type="button" variant="ghost" size="sm" disabled={disabled}
+          aria-expanded={jsonText !== null} aria-controls={`${id}-specs-json`}
+          onClick={() => {
+            if (jsonText !== null) closeJson();
+            else {
+              setJsonText('');
+              setJsonNotice('');
+              requestAnimationFrame(() => jsonInput.current?.focus());
+            }
+          }} className="text-quiet hover:text-ink">
+          <Braces aria-hidden="true" /> Adicionar em bulk
+        </Button>
         {rows.length >= equipmentSpecLimit && <span className={hint}>Chegaste ao limite de {equipmentSpecLimit}.</span>}
         {sourceName && filled.length > 0 && (
           <span className={cn('min-w-0 [overflow-wrap:anywhere]', hint)}>
@@ -256,6 +342,38 @@ export function EquipmentSpecs({
             </a>
           </span>
         )}
+      </div>
+
+      <p role="status" className={cn('empty:sr-only', hint)}>{jsonNotice}</p>
+      <div id={`${id}-specs-json`} hidden={jsonText === null}
+        className={cn(jsonText === null ? 'hidden' : 'grid', 'gap-2 rounded-md border border-dashed border-input p-3')}>
+        <label htmlFor={`${id}-specs-json-texto`} className="text-[13px] font-medium">
+          Especificações em JSON
+        </label>
+        <p id={`${id}-specs-json-nota`} className={hint}>
+          Cola um objeto de nomes e valores ou uma lista de pares <code>label</code> e <code>value</code>.
+          Os campos que já existem na ficha são mantidos.
+        </p>
+        <Textarea ref={jsonInput} id={`${id}-specs-json-texto`} rows={4} maxLength={40_000}
+          value={jsonText ?? ''} readOnly={disabled} spellCheck={false} autoComplete="off"
+          placeholder={JSON.stringify({ [labelExample]: valueExample }, null, 2)}
+          aria-describedby={`${id}-specs-json-nota`} aria-invalid={Boolean(jsonError) || undefined}
+          aria-errormessage={jsonError ? `${id}-specs-json-erro` : undefined}
+          onChange={(event) => {
+            setJsonText(event.target.value);
+            setJsonError('');
+          }} onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              closeJson();
+            }
+          }} className="font-mono text-[13px]" />
+        {jsonError && <p id={`${id}-specs-json-erro`} role="alert" className="text-[13px] text-danger">{jsonError}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={disabled || !jsonText?.trim()}
+            onClick={() => importJson(jsonText ?? '')}>Juntar à ficha</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={closeJson}>Cancelar</Button>
+        </div>
       </div>
 
       <div className="grid gap-2 rounded-md border border-dashed border-input p-3">
