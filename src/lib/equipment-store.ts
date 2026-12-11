@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type {
-  Equipment, EquipmentGalleryPhoto, EquipmentImage, EquipmentIndexEntry, EquipmentLink, EquipmentWithPhotos,
+  Equipment, EquipmentGalleryOption, EquipmentGalleryPhoto, EquipmentImage, EquipmentIndexEntry, EquipmentLink, EquipmentWithPhotos,
 } from './equipment';
 
 type EquipmentRow = Omit<EquipmentWithPhotos, 'images' | 'galleryPhotos' | 'specs'> & { specs: string };
@@ -24,7 +24,7 @@ async function loadEquipment(admin: boolean, id?: string): Promise<EquipmentWith
     prepare(`SELECT i.id, i.equipment_id, i.alt, i.width, i.height, i.deleting,
       i.provenance, i.credit, i.source_url
       FROM equipment_images i JOIN equipment e ON e.id = i.equipment_id
-      WHERE ${publicImages} ${byId} ORDER BY i.created_at, i.id`),
+      WHERE ${publicImages} ${byId} ORDER BY i.sort_order, i.created_at, i.id`),
     prepare(`SELECT l.equipment_id, p.id, p.slug, p.title, p.alt, p.width, p.height, p.status
       FROM equipment_gallery_photos l JOIN equipment e ON e.id = l.equipment_id
       JOIN photos p ON p.id = l.photo_id WHERE ${photoVisibility} ${byId}
@@ -59,7 +59,7 @@ export async function equipmentIndex(): Promise<EquipmentIndexEntry[]> {
     (SELECT COUNT(*) FROM equipment_gallery_photos l JOIN photos p ON p.id = l.photo_id
       WHERE l.equipment_id = e.id AND p.status = 'published') AS galleryPhotoCount
     FROM equipment e LEFT JOIN equipment_images i ON i.id = (
-      SELECT id FROM equipment_images WHERE equipment_id = e.id AND deleting = 0 ORDER BY created_at, id LIMIT 1
+      SELECT id FROM equipment_images WHERE equipment_id = e.id AND deleting = 0 ORDER BY sort_order, created_at, id LIMIT 1
     ) WHERE e.deleting = 0 ORDER BY e.sort_order, e.name, e.id`).all<Omit<Equipment, 'specs'> & {
       specs: string;
       cover_id: string | null; cover_alt: string; cover_width: number; cover_height: number; galleryPhotoCount: number;
@@ -79,10 +79,16 @@ export async function equipmentForPhoto(photoId: string) {
   return results;
 }
 
+/** Fotografias que se podem associar, com a câmara e a objetiva do EXIF para sugerir as que batem certo. */
 export async function equipmentGalleryOptions() {
-  const { results } = await env.DB.prepare(`SELECT id, slug, title, alt, width, height, status
-    FROM photos WHERE status != 'deleting' ORDER BY created_at DESC, id DESC`).all<EquipmentGalleryPhoto>();
+  const { results } = await env.DB.prepare(`SELECT id, slug, title, alt, width, height, status, camera, lens
+    FROM photos WHERE status != 'deleting' ORDER BY created_at DESC, id DESC`).all<EquipmentGalleryOption>();
   return results;
+}
+
+export async function adminEquipment(id: string) {
+  const [item] = await loadEquipment(true, id);
+  return item ?? null;
 }
 
 export function visibleEquipmentImage(id: string) {

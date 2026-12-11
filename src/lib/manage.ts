@@ -227,6 +227,8 @@ async function saveEquipment(form: FormData) {
 
     const kind = equipmentKind(form);
     const newId = crypto.randomUUID();
+    // O destino depois de guardar precisa do novo id.
+    form.set('created', newId);
     const insert = env.DB.prepare(`INSERT INTO equipment
       (id, kind, name, description, collection_status, specs, spec_source_url, sort_order)
       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, COALESCE(MAX(sort_order) + 1, 0)
@@ -247,6 +249,36 @@ async function saveEquipment(form: FormData) {
   }
 }
 
+/** Só a ficha de especificações, sem tocar no nome, na descrição ou no estado. */
+async function saveEquipmentSpecs(form: FormData) {
+  const id = field(form, 'id', 36, true);
+  const specs = readEquipmentSpecs(form) ?? '[]';
+  const specSource = sourceAddress(field(form, 'spec_source_url', equipmentImageSourceLimit));
+  const { meta } = await env.DB.prepare('UPDATE equipment SET specs = ?, spec_source_url = ? WHERE id = ? AND deleting = 0')
+    .bind(specs, specSource, id).run();
+  if (!meta.changes) throw new FormError('Este equipamento já não está disponível para edição.');
+}
+
+/** Ordem das fotos do equipamento; a primeira é a capa. Envia sempre todas as fotos ativas. */
+async function reorderEquipmentImages(form: FormData) {
+  const equipmentId = field(form, 'id', 36, true);
+  const ids = form.getAll('images');
+  if (new Set(ids).size !== ids.length || ids.some((id) => typeof id !== 'string' || id.length !== 36)) {
+    throw new FormError('A ordem das fotos é inválida.');
+  }
+  const selection = JSON.stringify(ids);
+  const valid = `EXISTS (SELECT 1 FROM equipment WHERE id = ?1 AND deleting = 0)
+    AND (SELECT COUNT(*) FROM equipment_images WHERE equipment_id = ?1 AND deleting = 0) = json_array_length(?2)
+    AND NOT EXISTS (SELECT 1 FROM json_each(?2) AS wanted LEFT JOIN equipment_images i
+      ON i.id = wanted.value AND i.equipment_id = ?1 AND i.deleting = 0 WHERE i.id IS NULL)`;
+  const [check] = await env.DB.batch<{ valid: number }>([
+    env.DB.prepare(`SELECT ${valid} AS valid`).bind(equipmentId, selection),
+    env.DB.prepare(`UPDATE equipment_images SET sort_order = (SELECT key FROM json_each(?2) WHERE value = equipment_images.id)
+      WHERE equipment_id = ?1 AND deleting = 0 AND ${valid}`).bind(equipmentId, selection),
+  ]);
+  if (!check.results[0]?.valid) throw new FormError('As fotos mudaram entretanto. Revê a lista e tenta novamente.');
+}
+
 async function reorderEquipment(form: FormData) {
   const kind = equipmentKind(form);
   const ids = form.getAll('items');
@@ -262,7 +294,7 @@ async function reorderEquipment(form: FormData) {
     env.DB.prepare(`UPDATE equipment SET sort_order = (SELECT key FROM json_each(?2) WHERE value = equipment.id)
       WHERE kind = ?1 AND deleting = 0 AND ${valid}`).bind(kind, selection),
   ]);
-  if (!check.results[0]?.valid) throw new FormError('A lista mudou. Recarrega a página antes de ordenar novamente.');
+  if (!check.results[0]?.valid) throw new FormError('A lista mudou. Revê o equipamento e tenta ordenar novamente.');
 }
 
 async function deleteEquipment(form: FormData) {
@@ -316,9 +348,12 @@ function equipmentImageDetails(form: FormData): EquipmentImageDetails {
 }
 
 function insertEquipmentImage(equipmentId: string, image: NewEquipmentImage) {
+  // Uma foto nova entra no fim; a capa só muda quando o utilizador a escolhe.
   return env.DB.prepare(`INSERT INTO equipment_images
-      (id, equipment_id, alt, width, height, provenance, credit, source_url)
-    SELECT ?, id, ?, ?, ?, ?, ?, ? FROM equipment WHERE id = ? AND deleting = 0`)
+      (id, equipment_id, alt, width, height, provenance, credit, source_url, sort_order)
+    SELECT ?1, id, ?2, ?3, ?4, ?5, ?6, ?7,
+      (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM equipment_images WHERE equipment_id = ?8)
+    FROM equipment WHERE id = ?8 AND deleting = 0`)
     .bind(image.id, image.alt, image.width, image.height, image.provenance, image.credit, image.source_url, equipmentId);
 }
 
@@ -378,7 +413,9 @@ const actions = new Map([
   ['save-category', saveCategory],
   ['delete-category', deleteCategory],
   ['save-equipment', saveEquipment],
+  ['save-equipment-specs', saveEquipmentSpecs],
   ['reorder-equipment', reorderEquipment],
+  ['reorder-equipment-images', reorderEquipmentImages],
   ['delete-equipment', deleteEquipment],
   ['save-equipment-links', saveEquipmentLinks],
   ['add-equipment-image', addEquipmentImage],

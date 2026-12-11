@@ -52,7 +52,7 @@ export function PhotoEditor({ photo, categories }: PhotoEditorProps) {
             <AlertDescription>A fotografia já foi retirada da galeria. Conclui a eliminação para apagar os ficheiros e a ficha.</AlertDescription>
           </Alert>
         ) : (
-          <form action="/admin/guardar" method="post" data-astro-reload className="grid gap-10">
+          <form action="/admin/guardar" method="post" data-admin-save data-astro-reload className="grid gap-10">
             <input type="hidden" name="action" value="edit-photo" />
             <input type="hidden" name="id" value={photo.id} />
             <PhotoFields categories={categories} values={values} onChange={setValue} idPrefix="editar" />

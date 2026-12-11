@@ -1,0 +1,23 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { EquipmentItem, type EquipmentView } from '../../../components/admin/EquipmentEditor';
+import { equipmentGalleryOptions, listEquipment } from '../../../lib/equipment-store';
+
+const id = Astro.params.id ?? '';
+if (!/^[0-9a-f-]{36}$/i.test(id)) return Astro.rewrite('/404');
+const [items, options] = await Promise.all([listEquipment(true), equipmentGalleryOptions()]);
+const item = items.find((entry) => entry.id === id);
+if (!item) return Astro.rewrite('/404');
+
+// Anterior e seguinte dentro do mesmo tipo, pela ordem da página pública.
+const siblings = items.filter((entry) => entry.kind === item.kind && !entry.deleting);
+const position = siblings.findIndex((entry) => entry.id === item.id);
+const link = (entry: (typeof items)[number] | undefined) => entry ? { id: entry.id, kind: entry.kind, name: entry.name } : null;
+const vista = Astro.url.searchParams.get('vista');
+const initialView: EquipmentView = vista === 'especificacoes' || vista === 'fotos' ? vista : 'dados';
+---
+<Admin title={item.name} section="equipamento">
+  <EquipmentItem client:load item={item} options={options} initialView={initialView}
+    previous={position > 0 ? link(siblings[position - 1]) : null}
+    next={position >= 0 ? link(siblings[position + 1]) : null} />
+</Admin>

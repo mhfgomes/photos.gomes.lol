@@ -52,6 +52,9 @@ export interface EquipmentImage {
 
 export type EquipmentGalleryPhoto = Pick<Photo, 'id' | 'slug' | 'title' | 'alt' | 'width' | 'height' | 'status'>;
 
+/** Opção no seletor do painel: inclui a câmara e a objetiva lidas do EXIF. */
+export type EquipmentGalleryOption = EquipmentGalleryPhoto & Pick<Photo, 'camera' | 'lens'>;
+
 export interface EquipmentWithPhotos extends Equipment {
   deleting: 0 | 1;
   images: EquipmentImage[];
@@ -107,3 +110,16 @@ export const equipmentImageSourceLimit = 2048;
 export const equipmentSpecLimit = 24;
 export const equipmentSpecLabelLimit = 60;
 export const equipmentSpecValueLimit = 180;
+
+export function equipmentKindLabel(kind: EquipmentKind) {
+  return equipmentKinds.find(({ value }) => value === kind)!;
+}
+
+/** «3 fotos, 12 da galeria»: as fotos do próprio equipamento e as fotografias associadas. */
+export function equipmentPhotoCounts(own: number, gallery: number) {
+  const parts = [
+    own > 0 && `${own} ${own === 1 ? 'foto' : 'fotos'}`,
+    gallery > 0 && `${gallery} da galeria`,
+  ].filter(Boolean);
+  return parts.join(', ');
+}

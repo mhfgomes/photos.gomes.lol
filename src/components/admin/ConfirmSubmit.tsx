@@ -16,7 +16,7 @@ export function ConfirmSubmit({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   return (
-    <form ref={formRef} action="/admin/guardar" method="post" data-astro-reload className="contents">
+    <form ref={formRef} action="/admin/guardar" method="post" data-admin-save data-astro-reload className="contents">
       {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <AlertDialog>
         <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>

@@ -15,22 +15,36 @@ function destination(form: FormData | null, error: string) {
   const id = String(form?.get('id') ?? '');
   const photoPage = uuid.test(id) ? `/admin/${id}` : '/admin';
   const equipmentPage = '/admin/equipamento';
-  const equipmentItem = uuid.test(id) ? `${equipmentPage}?item=${id}` : equipmentPage;
+  const item = (view: string) => (uuid.test(id) ? `${equipmentPage}/${id}?vista=${view}` : equipmentPage);
+  const kind = String(form?.get('kind') ?? '');
+  // A lista volta com os mesmos filtros depois de ordenar.
+  const filters = String(form?.get('lista') ?? '');
+  const listPage = /^\?[\w=&%.+~-]{0,300}$/.test(filters) ? `${equipmentPage}${filters}` : equipmentPage;
+  const created = String(form?.get('created') ?? '');
+  const newPage = `${equipmentPage}/novo${/^[a-z]{1,20}$/.test(kind) ? `?tipo=${kind}` : ''}`;
+  // «Adicionar e criar outro» volta ao formulário com o mesmo tipo; senão abre o equipamento criado.
+  const afterCreate = form?.get('depois') === 'outro' || !uuid.test(created)
+    ? withMessage(`${newPage}${uuid.test(created) ? `${newPage.includes('?') ? '&' : '?'}criado=${created}` : ''}`,
+      'guardado', 'equipamento-adicionado')
+    : withMessage(`${equipmentPage}/${created}?vista=fotos`, 'guardado', 'equipamento-adicionado');
   const [failure, success] = ({
     'add-photo': ['/admin/nova', '/admin?guardado=foto-adicionada'],
-    'edit-photo': [photoPage, '/admin?guardado=foto-guardada'],
+    'edit-photo': [photoPage, withMessage(photoPage, 'guardado', 'foto-guardada')],
     'delete-photo': [photoPage, '/admin?guardado=foto-apagada'],
     'save-category': ['/admin/categorias',
       `/admin/categorias?guardado=${id ? 'categoria-renomeada' : 'categoria-criada'}`],
     'delete-category': ['/admin/categorias', '/admin/categorias?guardado=categoria-removida'],
-    'save-equipment': ['/admin/equipamento',
-      `/admin/equipamento?guardado=${id ? 'equipamento-guardado' : 'equipamento-adicionado'}`],
-    'delete-equipment': ['/admin/equipamento', '/admin/equipamento?guardado=equipamento-removido'],
-    'reorder-equipment': [equipmentPage, withMessage(equipmentPage, 'guardado', 'equipamento-reordenado')],
-    'save-equipment-links': [equipmentItem, withMessage(equipmentItem, 'guardado', 'fotografias-associadas')],
-    'add-equipment-image': [equipmentItem, withMessage(equipmentItem, 'guardado', 'imagem-adicionada')],
-    'edit-equipment-image': [equipmentItem, withMessage(equipmentItem, 'guardado', 'imagem-atualizada')],
-    'delete-equipment-image': [equipmentItem, withMessage(equipmentItem, 'guardado', 'imagem-removida')],
+    'save-equipment': id
+      ? [item('dados'), withMessage(item('dados'), 'guardado', 'equipamento-guardado')]
+      : [newPage, afterCreate],
+    'save-equipment-specs': [item('especificacoes'), withMessage(item('especificacoes'), 'guardado', 'especificacoes-guardadas')],
+    'delete-equipment': [equipmentPage, withMessage(equipmentPage, 'guardado', 'equipamento-removido')],
+    'reorder-equipment': [listPage, withMessage(listPage, 'guardado', 'equipamento-reordenado')],
+    'save-equipment-links': [item('fotos'), withMessage(item('fotos'), 'guardado', 'fotografias-associadas')],
+    'add-equipment-image': [item('fotos'), withMessage(item('fotos'), 'guardado', 'imagem-adicionada')],
+    'edit-equipment-image': [item('fotos'), withMessage(item('fotos'), 'guardado', 'imagem-atualizada')],
+    'delete-equipment-image': [item('fotos'), withMessage(item('fotos'), 'guardado', 'imagem-removida')],
+    'reorder-equipment-images': [item('fotos'), withMessage(item('fotos'), 'guardado', 'fotos-reordenadas')],
   } as Record<string, [string, string]>)[action] ?? ['/admin', '/admin?guardado=1'];
   return error ? withMessage(failure, 'erro', error) : success;
 }
@@ -48,6 +62,13 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     }
   }
 
-  if (json) return Response.json({ error }, { status: error ? 400 : 200 });
-  return redirect(destination(form, error), 303);
+  const location = destination(form, error);
+  if (json) {
+    // These actions can leave a removal to finish or require a fresh list before retrying.
+    const action = form?.get('action');
+    const updateOnFailure = action === 'delete-photo' || action === 'delete-equipment'
+      || action === 'delete-equipment-image' || action === 'reorder-equipment' || action === 'reorder-equipment-images';
+    return Response.json({ error, location: !error || updateOnFailure ? location : null }, { status: error ? 400 : 200 });
+  }
+  return redirect(location, 303);
 };

@@ -1,22 +1,45 @@
 ---
 import Admin from '../../layouts/Admin.astro';
 import PageHeader from '../../components/admin/PageHeader.astro';
-import { EquipmentManager } from '../../components/admin/EquipmentManager';
-import { equipmentGalleryOptions, listEquipment } from '../../lib/equipment-store';
+import { EquipmentManager, type EquipmentFilters } from '../../components/admin/EquipmentManager';
+import { equipmentKinds } from '../../lib/equipment';
+import { listEquipment } from '../../lib/equipment-store';
+import { Plus } from 'lucide-react';
 
-const [items, galleryOptions] = await Promise.all([listEquipment(true), equipmentGalleryOptions()]);
-// `?item=` reabre a gestão de fotos do equipamento depois de uma ação; ignora-se se o item já não existir.
-const requested = Astro.url.searchParams.get('item');
-const openItem = items.find((item) => item.id === requested && !item.deleting)?.id ?? null;
+// Endereços antigos (`?item=`) abriam as fotos do item na lista; agora cada item tem a sua vista.
+const legacy = Astro.url.searchParams.get('item');
+if (legacy && /^[0-9a-f-]{36}$/i.test(legacy)) {
+  const target = new URL(`/admin/equipamento/${legacy}`, Astro.url);
+  target.searchParams.set('vista', 'fotos');
+  for (const key of ['guardado', 'erro']) {
+    const value = Astro.url.searchParams.get(key);
+    if (value) target.searchParams.set(key, value);
+  }
+  return Astro.redirect(target.pathname + target.search, 302);
+}
+
+const items = await listEquipment(true);
+const params = Astro.url.searchParams;
+const tipo = params.get('tipo');
+const estado = params.get('estado');
+const initialFilters: EquipmentFilters = {
+  tipo: equipmentKinds.some(({ value }) => value === tipo) ? tipo as EquipmentFilters['tipo'] : 'todos',
+  estado: estado === 'current' || estado === 'former' ? estado : 'todos',
+  q: (params.get('q') ?? '').slice(0, 120),
+};
+const button = 'press-feedback inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/88 [&_svg]:size-4';
 ---
 <Admin title="Equipamento" section="equipamento">
   <PageHeader title="Equipamento">
     <p slot="meta" class="mt-1.5 max-w-[60ch] text-quiet">
-      Câmaras, objetivas e acessórios com que fotografas. Tudo o que guardares aqui fica público, agrupado por tipo.
+      Câmaras, objetivas e acessórios com que fotografas. Tudo o que guardares aqui fica público, agrupado por tipo.{' '}
+      <a href="/equipamento" class="whitespace-nowrap underline-offset-4 hover:text-ink hover:underline">Ver página pública</a>
     </p>
-    <a slot="actions" href="/equipamento" class="text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">
-      Ver página pública
-    </a>
+    {items.length > 0 && (
+      <a slot="actions" href={`/admin/equipamento/novo${initialFilters.tipo !== 'todos' ? `?tipo=${initialFilters.tipo}` : ''}`} class={button}>
+        <Plus aria-hidden="true" /> Adicionar equipamento
+      </a>
+    )}
   </PageHeader>
-  <EquipmentManager client:load items={items} galleryOptions={galleryOptions} openItem={openItem} />
+  <EquipmentManager client:load items={items} initialFilters={initialFilters} />
 </Admin>

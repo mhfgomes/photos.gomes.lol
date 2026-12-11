@@ -1,0 +1,16 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { NewEquipment } from '../../../components/admin/EquipmentEditor';
+import { equipmentKinds, type EquipmentKind } from '../../../lib/equipment';
+import { adminEquipment } from '../../../lib/equipment-store';
+
+// O tipo vem do endereço para se manter ao criar vários seguidos.
+const tipo = Astro.url.searchParams.get('tipo');
+const kind: EquipmentKind = equipmentKinds.find(({ value }) => value === tipo)?.value ?? 'camera';
+const createdId = Astro.url.searchParams.get('criado');
+const created = createdId && /^[0-9a-f-]{36}$/i.test(createdId) ? await adminEquipment(createdId) : null;
+---
+<Admin title="Novo equipamento" section="equipamento">
+  <NewEquipment client:load initialKind={kind}
+    created={created && !created.deleting ? { id: created.id, kind: created.kind, name: created.name } : null} />
+</Admin>

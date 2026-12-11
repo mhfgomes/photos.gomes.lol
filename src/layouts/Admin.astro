@@ -6,7 +6,7 @@ import ThemeControl from '../components/theme/ThemeControl.astro';
 import ClerkClient from '../components/admin/ClerkClient.astro';
 import { clerkEnabled } from '../lib/clerk';
 import { flashFrom } from '../lib/admin-messages';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
 
 interface Props {
   title: string;
@@ -67,18 +67,84 @@ const areas = [
           </button>
         </div>
       )}
-      {(error || saved) && (
-        <div role={error ? 'alert' : 'status'}
-          class:list={['mb-8 flex items-start gap-3 rounded-md border px-4 py-3 text-sm',
-            error ? 'border-danger/35 text-danger' : 'border-published/30']}>
-          {error
-            ? <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            : <CircleCheck className="mt-0.5 size-4 shrink-0 text-published" aria-hidden="true" />}
-          <p class="font-medium">{error ?? saved}</p>
-        </div>
-      )}
       <slot />
     </main>
+    <aside aria-label="Avisos do painel" class="pointer-events-none fixed inset-x-4 top-4 z-40 ml-auto grid max-w-sm gap-2 sm:left-auto sm:w-[24rem]">
+      {(['erro', 'guardado'] as const).map((kind) => {
+        const failed = kind === 'erro';
+        const message = failed ? error : saved;
+        const Icon = failed ? CircleAlert : CircleCheck;
+        return (
+          <div data-admin-notice={kind} class:list={['pointer-events-auto items-start gap-3 rounded-md border bg-card px-4 py-3 text-sm shadow-lg',
+            message ? 'flex' : 'hidden', failed ? 'border-danger/35 text-danger' : 'border-published/30']}>
+            <Icon className={failed ? 'mt-0.5 size-4 shrink-0' : 'mt-0.5 size-4 shrink-0 text-published'} aria-hidden="true" />
+            <p data-admin-message role={failed ? 'alert' : 'status'} class="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{message}</p>
+            <button type="button" data-admin-dismiss aria-label="Fechar aviso"
+              class="-my-1 -mr-2 grid size-8 shrink-0 place-items-center rounded text-quiet hover:text-ink focus-visible:outline">
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        );
+      })}
+    </aside>
+    <dialog data-admin-confirm aria-labelledby="confirmar-titulo" aria-describedby="confirmar-descricao"
+      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border bg-popover p-0 text-ink shadow-lg backdrop:bg-black/45">
+      <form method="dialog" class="grid gap-5 p-6">
+        <div class="grid gap-2">
+          <h2 id="confirmar-titulo" data-confirm-title class="text-[17px] font-medium tracking-[-0.01em]"></h2>
+          <p id="confirmar-descricao" data-confirm-description class="text-sm leading-relaxed text-quiet"></p>
+        </div>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button value="nao" data-confirm-cancel
+            class="press-feedback inline-flex h-9 items-center justify-center rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40"></button>
+          <button value="sim" data-confirm-accept
+            class="press-feedback inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/88 focus-visible:ring-[3px] focus-visible:ring-ring/40"></button>
+        </div>
+      </form>
+    </dialog>
+    <script>
+      import { navigate } from 'astro:transitions/client';
+      import { adminSaveError, confirmLeave, hasUnsavedChanges, saveAdminForm } from '../scripts/admin-save';
+
+      // Ligações internas: com alterações por guardar, pergunta antes de mudar de vista.
+      document.addEventListener('click', async (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+        if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin) return;
+        if (link.pathname === location.pathname && link.search === location.search && link.hash) return;
+        if (!hasUnsavedChanges()) return;
+        event.preventDefault();
+        if (!await confirmLeave()) return;
+        for (const element of document.querySelectorAll('[data-dirty="true"]')) element.removeAttribute('data-dirty');
+        if (link.hasAttribute('data-astro-reload')) location.href = link.href;
+        else await navigate(link.href);
+      }, { capture: true });
+
+      window.addEventListener('beforeunload', (event) => {
+        if (hasUnsavedChanges()) event.preventDefault();
+      });
+
+      document.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-admin-save') || event.defaultPrevented) return;
+        event.preventDefault();
+        const notice = document.querySelector<HTMLElement>('[data-admin-notice="erro"]');
+        notice?.classList.replace('flex', 'hidden');
+        try {
+          await saveAdminForm(form, new FormData(form, event.submitter));
+        } catch (error) {
+          if (!form.isConnected || !notice) return;
+          notice.classList.replace('hidden', 'flex');
+          const message = notice.querySelector('[data-admin-message]');
+          if (message) message.textContent = adminSaveError(error);
+        }
+      }, { capture: true });
+
+      document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        event.target.closest('[data-admin-dismiss]')?.closest('[data-admin-notice]')?.classList.replace('flex', 'hidden');
+      });
+    </script>
     {(error || saved) && (
       <script is:inline data-astro-rerun>
         // A mensagem já foi mostrada; um refresh não a deve repetir.
@@ -92,3 +158,10 @@ const areas = [
     )}
   </body>
 </html>
+
+<style is:global>
+  form[data-admin-save][aria-busy='true'] button[type='submit'] {
+    cursor: wait;
+    opacity: 0.6;
+  }
+</style>

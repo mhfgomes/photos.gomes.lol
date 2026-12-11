@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type SubmitEvent } from 'react';
-import { navigate } from 'astro:transitions/client';
+import { adminSaveError, saveAdminForm } from '@/scripts/admin-save';
 import { ImageUp, LoaderCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -82,6 +82,7 @@ export function NewPhotoForm({ categories }: { categories: Category[] }) {
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = formRef.current;
     if (!file || !form) {
       setMessage('Escolhe uma imagem para adicionar.');
@@ -98,19 +99,10 @@ export function NewPhotoForm({ categories }: { categories: Category[] }) {
       data.set('grelha', grelha, 'grelha.webp');
       data.set('detalhe', detalhe, 'detalhe.webp');
       setStage('saving');
-      const response = await fetch(form.getAttribute('action')!, {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        body: data,
-      });
-      if (response.redirected || !response.headers.get('Content-Type')?.includes('application/json')) {
-        throw new Error('Atualiza o painel para verificar a sessão e tenta novamente.');
-      }
-      const { error } = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(error || 'Não foi possível guardar a fotografia.');
-      await navigate('/admin?guardado=foto-adicionada');
+      await saveAdminForm(form, data);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Tenta novamente.');
+      setMessage(adminSaveError(error));
+    } finally {
       setStage('idle');
     }
   }

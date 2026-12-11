@@ -54,7 +54,7 @@ function CategoryRow({ category }: { category: CategorySummary }) {
       <Cover cover={category.cover} />
 
       {editing ? (
-        <form action="/admin/guardar" method="post" data-astro-reload className="grid min-w-0 flex-1 gap-2"
+        <form action="/admin/guardar" method="post" data-admin-save data-astro-reload className="grid min-w-0 flex-1 gap-2"
           onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancel(); } }}>
           <input type="hidden" name="action" value="save-category" />
           <input type="hidden" name="id" value={category.id} />
@@ -121,7 +121,7 @@ export function CategoryManager({ categories }: { categories: CategorySummary[] 
 
   return (
     <div className="grid gap-12">
-      <form action="/admin/guardar" method="post" data-astro-reload aria-labelledby="nova-categoria-titulo"
+      <form action="/admin/guardar" method="post" data-admin-save data-astro-reload aria-labelledby="nova-categoria-titulo"
         className="grid gap-3 rounded-md border bg-card p-5 sm:p-6">
         <input type="hidden" name="action" value="save-category" />
         <h2 id="nova-categoria-titulo" className="text-[15px] font-medium">Nova categoria</h2>
