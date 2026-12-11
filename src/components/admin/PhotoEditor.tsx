@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { CircleAlert, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { photoImage, shortDate, type Category, type Photo } from '@/lib/photo';
 import { PhotoFields, initialValues, type PhotoValues } from './PhotoFields';
+import { DangerZone } from './admin-ui';
 import { ConfirmSubmit } from './ConfirmSubmit';
 import { FormActions } from './FormActions';
+import { useDirty } from './use-dirty';
 
 interface PhotoEditorProps {
   photo: Photo;
@@ -17,7 +19,8 @@ export function PhotoEditor({ photo, categories }: PhotoEditorProps) {
   const deleting = photo.status === 'deleting';
   const setValue = <K extends keyof PhotoValues>(name: K, value: PhotoValues[K]) =>
     setValues((current) => ({ ...current, [name]: value }));
-  const changed = JSON.stringify(values) !== JSON.stringify(initialValues(photo));
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty, guard } = useDirty(formRef, 'a ficha da fotografia');
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
@@ -45,44 +48,54 @@ export function PhotoEditor({ photo, categories }: PhotoEditorProps) {
         </dl>
       </aside>
 
-      <div className="grid content-start gap-14">
-        {deleting ? (
+      {deleting ? (
+        <div className="grid content-start justify-items-start gap-4">
           <Alert variant="destructive">
+            <CircleAlert aria-hidden="true" />
             <AlertTitle>A eliminação ficou a meio</AlertTitle>
             <AlertDescription>A fotografia já foi retirada da galeria. Conclui a eliminação para apagar os ficheiros e a ficha.</AlertDescription>
           </Alert>
-        ) : (
-          <form action="/admin/guardar" method="post" data-admin-save data-astro-reload className="grid gap-10">
+          <ConfirmSubmit
+            fields={{ action: 'delete-photo', id: photo.id }}
+            title="Apagar esta fotografia definitivamente?"
+            description={<>«{photo.title}» deixa de estar disponível e não pode ser recuperada.</>}
+            confirmLabel="Apagar fotografia"
+          >
+            <Button type="button" variant="danger" size="sm">
+              <Trash2 aria-hidden="true" /> Concluir eliminação…
+            </Button>
+          </ConfirmSubmit>
+        </div>
+      ) : (
+        <div className="grid content-start gap-16">
+          <form ref={formRef} action="/admin/guardar" method="post" data-admin-save data-astro-reload className="grid gap-10">
             <input type="hidden" name="action" value="edit-photo" />
             <input type="hidden" name="id" value={photo.id} />
             <PhotoFields categories={categories} values={values} onChange={setValue} idPrefix="editar" />
             <FormActions>
-              <Button type="submit" size="lg">Guardar alterações</Button>
-              <Button asChild variant="ghost" size="lg"><a href="/admin">{changed ? 'Descartar' : 'Voltar'}</a></Button>
-              {changed && <span className="hidden text-[13px] text-quiet sm:inline">Tens alterações por guardar.</span>}
+              <Button type="submit" disabled={!dirty}>Guardar alterações</Button>
+              <Button type="button" variant="ghost" disabled={!dirty}
+                onClick={() => void guard(() => setValues(initialValues(photo)))}>
+                Repor
+              </Button>
             </FormActions>
           </form>
-        )}
 
-        <section aria-labelledby="apagar" className="grid gap-x-10 gap-y-4 border-t border-danger/30 pt-6 xl:grid-cols-[11rem_minmax(0,1fr)]">
-          <h2 id="apagar" className="text-[15px] font-medium text-danger">Apagar fotografia</h2>
-          <div>
-            <p className="max-w-[56ch] text-[13px] leading-snug text-quiet">
-              Remove a ficha, as versões para a galeria e o ficheiro original guardado em privado. Não é possível recuperar.
-            </p>
+          <DangerZone id="apagar" title="Apagar fotografia" className="mt-0 max-w-none"
+            description="Remove a ficha, as versões para a galeria e o ficheiro original guardado em privado. Não é possível recuperar.">
             <ConfirmSubmit
               fields={{ action: 'delete-photo', id: photo.id }}
               title="Apagar esta fotografia definitivamente?"
               description={<>«{photo.title}» deixa de estar disponível e não pode ser recuperada.</>}
               confirmLabel="Apagar fotografia"
             >
-              <Button type="button" variant="outline" className="mt-4 border-danger/40 text-danger hover:bg-danger/8 hover:text-danger">
-                <Trash2 aria-hidden="true" /> {deleting ? 'Concluir eliminação' : 'Apagar fotografia'}
+              <Button type="button" variant="danger" size="sm">
+                <Trash2 aria-hidden="true" /> Apagar fotografia…
               </Button>
             </ConfirmSubmit>
-          </div>
-        </section>
-      </div>
+          </DangerZone>
+        </div>
+      )}
     </div>
   );
 }

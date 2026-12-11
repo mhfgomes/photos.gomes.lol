@@ -36,14 +36,20 @@ export function useDirty(formRef: RefObject<HTMLFormElement | null>, label: stri
     let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(capture); });
     form.addEventListener('focusin', capture, true);
     form.addEventListener('pointerdown', capture, true);
-    form.addEventListener('input', check);
-    form.addEventListener('change', check);
+    // Só depois de o evento chegar ao React: com campos controlados, atualizar o estado antes do
+    // onChange repunha o valor antigo e a tecla perdia-se. Uma microtarefa não chega, porque corre
+    // entre ouvintes do mesmo evento.
+    let timer = 0;
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(check); };
+    form.addEventListener('input', later);
+    form.addEventListener('change', later);
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(timer);
       form.removeEventListener('focusin', capture, true);
       form.removeEventListener('pointerdown', capture, true);
-      form.removeEventListener('input', check);
-      form.removeEventListener('change', check);
+      form.removeEventListener('input', later);
+      form.removeEventListener('change', later);
     };
   }, [formRef, check]);
 

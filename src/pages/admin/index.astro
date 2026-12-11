@@ -1,8 +1,9 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import PageHeader from '../../components/admin/PageHeader.astro';
+import { PageHeader } from '../../components/admin/PageHeader';
+import { EmptyState } from '../../components/admin/admin-ui';
 import { PhotoLibrary, type LibraryFilters } from '../../components/admin/PhotoLibrary';
-import { EmptyPage } from '../../components/site/EmptyPage';
+import { buttonVariants } from '../../components/ui/button';
 import { adminPhotos, categories } from '../../lib/gallery';
 import { Plus } from 'lucide-react';
 
@@ -18,31 +19,31 @@ const initialFilters: LibraryFilters = {
   categoria: allCategories.some(({ slug }) => slug === categoria) ? categoria : '',
   q: (params.get('q') ?? '').slice(0, 120),
 };
-const button = 'press-feedback inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/88 [&_svg]:size-4';
+const primary = buttonVariants();
 ---
 <Admin title="Fotografias" section="fotografias">
   <PageHeader title="Fotografias">
     {photos.length > 0 && (
-      <p slot="meta" class="mt-1.5 text-quiet num">
+      <span slot="meta" class="num">
         {published === 1 ? '1 publicada' : `${published} publicadas`}, {drafts === 1 ? '1 rascunho' : `${drafts} rascunhos`}
-      </p>
+      </span>
     )}
     {allCategories.length > 0 && photos.length > 0 && (
-      <a slot="actions" href="/admin/nova" class={button}><Plus aria-hidden="true" /> Adicionar fotografia</a>
+      <a slot="actions" href="/admin/nova" class={primary}><Plus aria-hidden="true" /> Adicionar fotografia</a>
     )}
   </PageHeader>
 
   {photos.length > 0 ? (
     <PhotoLibrary client:load photos={photos} categories={allCategories} initialFilters={initialFilters} />
   ) : allCategories.length > 0 ? (
-    <EmptyPage title="Ainda não adicionaste fotografias.">
+    <EmptyState title="Ainda não há fotografias.">
       <p>Cada fotografia fica como rascunho até a publicares, por isso podes rever a ficha com calma.</p>
-      <a href="/admin/nova" class:list={[button, 'mt-6']}><Plus aria-hidden="true" /> Adicionar a primeira fotografia</a>
-    </EmptyPage>
+      <a slot="actions" href="/admin/nova" class={primary}><Plus aria-hidden="true" /> Adicionar a primeira fotografia</a>
+    </EmptyState>
   ) : (
-    <EmptyPage title="Começa por criar uma categoria.">
+    <EmptyState title="Começa por criar uma categoria.">
       <p>Cada fotografia pertence a uma categoria, que aparece na navegação da galeria.</p>
-      <a href="/admin/categorias" class:list={[button, 'mt-6']}>Criar uma categoria</a>
-    </EmptyPage>
+      <a slot="actions" href="/admin/categorias" class={primary}><Plus aria-hidden="true" /> Criar uma categoria</a>
+    </EmptyState>
   )}
 </Admin>

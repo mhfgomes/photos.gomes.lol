@@ -1,6 +1,6 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import PageHeader from '../../components/admin/PageHeader.astro';
+import { PageHeader } from '../../components/admin/PageHeader';
 import { CategoryManager } from '../../components/admin/CategoryManager';
 import { categorySummaries } from '../../lib/gallery';
 
@@ -8,11 +8,9 @@ const summaries = await categorySummaries();
 ---
 <Admin title="Categorias" section="categorias">
   <PageHeader title="Categorias">
-    <p slot="meta" class="mt-1.5 max-w-[60ch] text-quiet">
+    <span slot="meta" class="block max-w-[60ch]">
       Aparecem na navegação da galeria, por ordem alfabética. Só as que têm fotografias publicadas mostram conteúdo.
-    </p>
+    </span>
   </PageHeader>
-  <div class="max-w-[52rem]">
-    <CategoryManager client:load categories={summaries} />
-  </div>
+  <CategoryManager client:load categories={summaries} />
 </Admin>

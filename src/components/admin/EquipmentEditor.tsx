@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, ImagePlus, LoaderCircle, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ImagePlus, LoaderCircle, Trash2, X } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,14 +15,15 @@ import {
 import { validateOriginal } from '@/lib/prepare-photo';
 import { cn } from '@/lib/utils';
 import { adminSaveError, saveAdminForm } from '@/scripts/admin-save';
+import { DangerZone, hint } from './admin-ui';
 import { ConfirmSubmit } from './ConfirmSubmit';
+import { PageHeader } from './PageHeader';
 import { EquipmentPhotosPanel, ImageDetailsFields, prepareImageData } from './EquipmentPhotos';
 import { EquipmentSpecs } from './EquipmentSpecs';
 import { FormActions } from './FormActions';
 import { kindIcons, listAddressKey } from './EquipmentManager';
 import { useDirty } from './use-dirty';
 
-const hint = 'text-[13px] leading-snug text-quiet';
 const examples: Record<EquipmentKind, string> = {
   camera: 'Por exemplo, Fujifilm X-T5',
   lens: 'Por exemplo, XF 35mm f/1.4 R',
@@ -160,20 +162,7 @@ function FirstImage({
   );
 }
 
-function BackLink({ label = 'Equipamento' }: { label?: string }) {
-  const [href, setHref] = useState('/admin/equipamento');
-  useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(listAddressKey);
-      if (saved?.startsWith('/admin/equipamento')) setHref(saved);
-    } catch {}
-  }, []);
-  return (
-    <a href={href} className="inline-flex items-center gap-1.5 text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">
-      <ChevronLeft className="size-3.5" aria-hidden="true" /> {label}
-    </a>
-  );
-}
+const backToList = { href: '/admin/equipamento', label: 'Equipamento', listKey: listAddressKey };
 
 export function NewEquipment({ initialKind, created }: { initialKind: EquipmentKind; created: EquipmentLink | null }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -234,19 +223,20 @@ export function NewEquipment({ initialKind, created }: { initialKind: EquipmentK
   }
 
   return (
-    <div className="grid max-w-[44rem] gap-8">
-      <div className="grid gap-3">
-        <BackLink />
-        <h1 className="text-[1.75rem] leading-[1.15] font-[460] tracking-[-0.025em] md:text-[2.125rem]">Novo equipamento</h1>
-        {created && (
-          <p role="status" className="text-[14px] leading-snug">
-            Adicionaste «{created.name}».{' '}
-            <a href={`/admin/equipamento/${created.id}?vista=fotos`} className="underline underline-offset-4">Abrir para juntar fotos</a>
-          </p>
-        )}
-      </div>
+    <>
+      <PageHeader title="Novo equipamento" back={backToList}
+        meta="Fica logo público, na página de equipamento, no fim do seu tipo." />
+      {created && (
+        <Alert role="status" className="mb-8 max-w-[44rem] border-published/30">
+          <CircleCheck className="text-published" aria-hidden="true" />
+          <AlertTitle>Adicionaste «{created.name}».</AlertTitle>
+          <AlertDescription>
+            <a href={`/admin/equipamento/${created.id}?vista=fotos`} className="text-ink underline underline-offset-4">Abrir para juntar fotos</a>
+          </AlertDescription>
+        </Alert>
+      )}
       <form ref={formRef} action="/admin/guardar" method="post" onSubmit={submit} aria-label="Novo equipamento"
-        className="grid gap-6">
+        className="grid max-w-[44rem] gap-6">
         <input type="hidden" name="action" value="save-equipment" />
         <KindPicker id="equipamento-novo" value={kind} onChange={setKind} />
         <DataFields id="equipamento-novo" kind={kind} disabled={busy} onName={setName} />
@@ -262,7 +252,7 @@ export function NewEquipment({ initialKind, created }: { initialKind: EquipmentK
           </Button>
         </FormActions>
       </form>
-    </div>
+    </>
   );
 }
 
@@ -379,47 +369,44 @@ export function EquipmentItem({
   }
 
   const header = (
-    <header className="mb-8 grid gap-3">
-      <div className="flex items-center justify-between gap-4">
-        <BackLink />
-        <nav aria-label={`Navegar entre ${heading.toLowerCase()}`} className="flex items-center gap-0.5">
+    <PageHeader title={item.name} muted={former} back={backToList}
+      nav={(
+        <nav aria-label={`Navegar entre ${heading.toLowerCase()}`} className="-mr-1.5 flex items-center gap-0.5">
           <Neighbour item={previous} direction="previous" />
           <Neighbour item={next} direction="next" />
         </nav>
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="min-w-0">
-          <h1 className={cn('text-[1.75rem] leading-[1.15] font-[460] tracking-[-0.025em] [overflow-wrap:anywhere] md:text-[2.125rem]',
-            former && 'text-quiet')}>{item.name}</h1>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-4 text-[13px] text-quiet">
-            <span className="inline-flex items-center gap-1.5"><KindIcon className="size-4" strokeWidth={1.6} aria-hidden="true" /> {label}</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className={cn('size-1.5 rounded-full border border-current', !former && 'bg-current')} />
-              {collectionStatusLabels[item.collection_status]}
-            </span>
-          </p>
-        </div>
-        {!item.deleting && (
-          <a href={equipmentPath(item)} target="_blank" rel="noopener"
-            className="inline-flex items-center gap-1 text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">
-            Ver página pública <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </a>
-        )}
-      </div>
-    </header>
+      )}
+      meta={(
+        <span className="flex flex-wrap items-center gap-x-4">
+          <span className="inline-flex items-center gap-1.5"><KindIcon className="size-4" strokeWidth={1.6} aria-hidden="true" /> {label}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className={cn('size-1.5 rounded-full border border-current', !former && 'bg-current')} />
+            {collectionStatusLabels[item.collection_status]}
+          </span>
+        </span>
+      )}
+      actions={!item.deleting && (
+        <Button asChild variant="outline">
+          <a href={equipmentPath(item)} target="_blank" rel="noopener">Ver página pública <ArrowUpRight aria-hidden="true" /></a>
+        </Button>
+      )} />
   );
 
   if (item.deleting) {
     return (
       <>
         {header}
-        <div className="grid max-w-[40rem] justify-items-start gap-3 border-t pt-6">
-          <p className="text-danger">A remoção ficou a meio. Já não aparece na página pública; conclui-a para apagar as fotos que restam.</p>
+        <div className="grid max-w-[40rem] justify-items-start gap-4">
+          <Alert variant="destructive">
+            <CircleAlert aria-hidden="true" />
+            <AlertTitle>A remoção ficou a meio</AlertTitle>
+            <AlertDescription>Já não aparece na página pública. Conclui a remoção para apagar as fotos que restam.</AlertDescription>
+          </Alert>
           <ConfirmSubmit fields={{ action: 'delete-equipment', id: item.id }} title={`Concluir a remoção de «${item.name}»?`}
             description="As fotos do equipamento que restam são apagadas. As fotografias associadas continuam na galeria."
             confirmLabel="Concluir remoção">
-            <Button type="button" variant="outline" className="border-danger/40 text-danger hover:bg-danger/8 hover:text-danger">
-              <Trash2 aria-hidden="true" /> Concluir remoção
+            <Button type="button" variant="danger" size="sm">
+              <Trash2 aria-hidden="true" /> Concluir remoção…
             </Button>
           </ConfirmSubmit>
         </div>
@@ -456,17 +443,16 @@ export function EquipmentItem({
         {/* As três vistas ficam montadas: mudar de separador não perde o que está por guardar. */}
         <TabsContent value="dados" forceMount className="data-[state=inactive]:hidden">
           <DataForm item={item} onDirty={(value) => setDirty((current) => (current.dados === value ? current : { ...current, dados: value }))} />
-          <section aria-labelledby="remover-equipamento" className="mt-16 grid max-w-[40rem] justify-items-start gap-2 border-t pt-6">
-            <h2 id="remover-equipamento" className="text-[15px] font-medium">Remover {label.toLowerCase()}</h2>
-            <p className={hint}>Sai da página pública e as fotos do equipamento são apagadas. As fotografias da galeria continuam.</p>
+          <DangerZone id="remover-equipamento" title={`Remover ${label.toLowerCase()}`}
+            description="Sai da página pública e as fotos do equipamento são apagadas. As fotografias da galeria continuam.">
             <ConfirmSubmit fields={{ action: 'delete-equipment', id: item.id }} title={`Remover «${item.name}»?`}
               description="Sai da página de equipamento e as fotos do equipamento são apagadas. As fotografias associadas continuam na galeria."
               confirmLabel="Remover equipamento">
-              <Button type="button" variant="outline" size="sm" className="mt-1 border-danger/40 text-danger hover:bg-danger/8 hover:text-danger">
+              <Button type="button" variant="danger" size="sm">
                 <Trash2 aria-hidden="true" /> Remover…
               </Button>
             </ConfirmSubmit>
-          </section>
+          </DangerZone>
         </TabsContent>
         <TabsContent value="especificacoes" forceMount className="data-[state=inactive]:hidden">
           <SpecsForm item={item} onDirty={(value) => setDirty((current) => (current.especificacoes === value ? current : { ...current, especificacoes: value }))} />

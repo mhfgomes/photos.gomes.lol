@@ -11,7 +11,7 @@ const config = clerkEnabled() ? clerkConfig() : null;
 ---
 {config && (
   <div data-clerk-client data-frontend={config.frontend} data-publishable-key={config.publishableKey}
-    data-return-to={returnTo} class={signIn ? 'grid justify-items-center gap-3' : 'contents'}>
+    data-return-to={returnTo} class={signIn ? 'grid justify-items-stretch gap-3' : 'contents'}>
     {signIn && <div data-clerk-sign-in></div>}
     <p data-clerk-status role="status" class="text-sm text-quiet" hidden={!signIn}>
       {signIn ? 'A carregar o início de sessão…' : ''}

@@ -7,6 +7,7 @@ import { preparePhoto, readTechnicalFields, validateOriginal } from '@/lib/prepa
 import type { Category } from '@/lib/photo';
 import { PhotoFields, initialValues, type PhotoValues } from './PhotoFields';
 import { FormActions } from './FormActions';
+import { useDirty } from './use-dirty';
 
 type Stage = 'idle' | 'preparing' | 'saving';
 
@@ -22,6 +23,7 @@ export function NewPhotoForm({ categories }: { categories: Category[] }) {
   const autoFilled = useRef(new Map<string, string>());
   const pendingExif = useRef<Promise<unknown>>(Promise.resolve());
   const busy = stage !== 'idle';
+  useDirty(formRef, 'a fotografia nova');
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -125,7 +127,7 @@ export function NewPhotoForm({ categories }: { categories: Category[] }) {
             busy && 'pointer-events-none opacity-70',
           )}
         >
-          <input ref={inputRef} type="file" required disabled={busy} aria-label="Imagem"
+          <input ref={inputRef} type="file" name="original" required disabled={busy} aria-label="Imagem"
             accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only"
             onChange={(event) => choose(event.target.files?.[0] ?? null)} />
           {preview ? (
@@ -161,11 +163,10 @@ export function NewPhotoForm({ categories }: { categories: Category[] }) {
         <PhotoFields categories={categories} values={values} onChange={setValue} idPrefix="nova"
           autoFilled={new Set(autoFilled.current.keys())} />
         <FormActions message={message}>
-          <Button type="submit" size="lg" disabled={busy}>
+          <Button type="submit" disabled={busy}>
             {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
             {stage === 'preparing' ? 'A preparar a fotografia…' : stage === 'saving' ? 'A guardar a fotografia…' : 'Adicionar fotografia'}
           </Button>
-          {!busy && <Button asChild variant="ghost" size="lg"><a href="/admin">Cancelar</a></Button>}
         </FormActions>
       </div>
     </form>

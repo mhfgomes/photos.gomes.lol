@@ -1,8 +1,9 @@
 interface ClerkBrowser {
   load(options?: { ui?: { ClerkUI: unknown } }): Promise<void>;
   mountSignIn(element: HTMLElement, options: {
-    routing: 'path'; path: string; forceRedirectUrl: string; signUpForceRedirectUrl: string;
+    routing: 'path'; path: string; forceRedirectUrl: string; signUpForceRedirectUrl: string; appearance?: unknown;
   }): void;
+  unmountSignIn?(element: HTMLElement): void;
   signOut(options: { redirectUrl: string }): Promise<void>;
 }
 
@@ -30,6 +31,29 @@ async function loadClerk(frontend: string, publishableKey: string, signIn: boole
   return clerk;
 }
 
+/** Cores, letra e cantos do painel, lidos do tema atual, para o formulário do Clerk não destoar. */
+function appearance() {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string) => css.getPropertyValue(name).trim();
+  const ink = token('--ink');
+  const quiet = token('--quiet');
+  const card = token('--card');
+  return {
+    variables: {
+      colorPrimary: ink, colorPrimaryForeground: token('--paper'), colorDanger: token('--danger'), colorSuccess: token('--published'),
+      colorBackground: card, colorForeground: ink, colorMutedForeground: quiet, colorNeutral: ink, colorBorder: token('--rule'),
+      colorInput: token('--paper'), colorInputForeground: ink, colorRing: ink, colorShadow: 'transparent',
+      // Nomes anteriores das mesmas variáveis, para versões do Clerk que ainda os usam.
+      colorText: ink, colorTextSecondary: quiet, colorInputBackground: token('--paper'), colorInputText: ink,
+      fontFamily: css.fontFamily, fontSize: '15px', borderRadius: token('--radius') || '0.25rem',
+    },
+    elements: {
+      cardBox: { boxShadow: 'none', border: `1px solid ${token('--rule')}`, width: '100%' },
+      rootBox: { width: '100%' },
+    },
+  };
+}
+
 async function setupClerk() {
   const root = document.querySelector<HTMLElement>('[data-clerk-client]');
   const { frontend, publishableKey, returnTo } = root?.dataset ?? {};
@@ -43,9 +67,21 @@ async function setupClerk() {
     if (!root.isConnected) return;
     if (signIn) {
       const redirect = returnTo || '/admin';
-      clerk.mountSignIn(signIn, {
-        routing: 'path', path: '/admin/entrar', forceRedirectUrl: redirect, signUpForceRedirectUrl: redirect,
+      const mount = () => clerk.mountSignIn(signIn, {
+        routing: 'path', path: '/admin/entrar', forceRedirectUrl: redirect, signUpForceRedirectUrl: redirect, appearance: appearance(),
       });
+      mount();
+      // Mudar de tema volta a montar o formulário com as cores novas.
+      let dark = document.documentElement.classList.contains('dark');
+      const observer = new MutationObserver(() => {
+        const now = document.documentElement.classList.contains('dark');
+        if (now === dark) return;
+        dark = now;
+        if (!signIn.isConnected || !clerk.unmountSignIn) return observer.disconnect();
+        clerk.unmountSignIn(signIn);
+        mount();
+      });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     }
     if (status) status.hidden = true;
     document.querySelectorAll<HTMLButtonElement>('[data-clerk-sign-out]').forEach((button) => {

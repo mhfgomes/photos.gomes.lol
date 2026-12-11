@@ -2,7 +2,10 @@
 import '../../../styles/global.css';
 import ClerkClient from '../../../components/admin/ClerkClient.astro';
 import ThemeHead from '../../../components/theme/ThemeHead.astro';
+import ThemeControl from '../../../components/theme/ThemeControl.astro';
+import { buttonVariants } from '../../../components/ui/button';
 import { clerkEnabled, clerkReturnPath } from '../../../lib/clerk';
+import { CircleAlert } from 'lucide-react';
 
 if (!clerkEnabled()) return new Response(null, { status: 404 });
 const returnTo = clerkReturnPath(Astro.url.searchParams.get('voltar'), Astro.url.origin);
@@ -18,17 +21,36 @@ const denied = Astro.locals.clerkAdmin === 'other';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <ThemeHead />
-    <title>Entrar / Painel / Mário Gomes</title>
+    <title>{denied ? 'Sem acesso' : 'Entrar'} / Painel / Mário Gomes</title>
     <link rel="icon" href="/favicon.svg" />
   </head>
-  <body class="min-h-svh px-5">
-    <main class="mx-auto grid min-h-svh max-w-lg content-center justify-items-center gap-5 py-10 text-center">
-      <a href="/" class="text-sm text-quiet underline-offset-4 hover:underline">Mário Gomes / Galeria</a>
-      <h1 class="text-2xl font-medium">Entrar no painel</h1>
+  <body class="flex min-h-svh flex-col">
+    <header class="border-b">
+      <div class="mx-auto flex h-14 max-w-[84rem] items-center gap-4 px-5 sm:px-8">
+        <span class="font-medium tracking-[-0.01em]">Mário Gomes <span class="font-normal text-quiet">/ Painel</span></span>
+        <div class="ml-auto flex items-center gap-3 sm:gap-5">
+          <a href="/" class="text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">Ver galeria</a>
+          <ThemeControl />
+        </div>
+      </div>
+    </header>
+    <main id="conteudo" class="mx-auto grid w-full max-w-[26rem] flex-1 content-start gap-6 px-5 pt-12 pb-24 md:pt-20">
+      <div>
+        <h1 class="text-[1.75rem] leading-[1.15] font-[460] tracking-[-0.025em] md:text-[2.125rem]">
+          {denied ? 'Sem acesso ao painel' : 'Entrar no painel'}
+        </h1>
+        <p class="mt-1.5 text-[14px] leading-snug text-quiet">
+          {denied ? 'A conta com que entraste não gere esta galeria.' : 'Só a conta do dono da galeria pode gerir fotografias, categorias e equipamento.'}
+        </p>
+      </div>
       {denied && (
-        <div class="grid justify-items-center gap-3">
-          <p>Sem autorização</p>
-          <button type="button" class="rounded-md border bg-card px-4 py-2 disabled:opacity-50" data-clerk-sign-out disabled>
+        <div class="grid justify-items-start gap-4">
+          <div role="alert" class="grid w-full grid-cols-[1rem_1fr] items-start gap-x-3 gap-y-0.5 rounded-md border border-danger/30 bg-card px-4 py-3 text-sm text-danger">
+            <CircleAlert className="mt-0.5 size-4" aria-hidden="true" />
+            <p class="font-medium">Esta conta não tem autorização.</p>
+            <p class="col-start-2 text-quiet">Termina a sessão e entra com a conta do dono da galeria.</p>
+          </div>
+          <button type="button" class={buttonVariants({ variant: 'outline' })} data-clerk-sign-out disabled>
             Sair e usar outra conta
           </button>
         </div>

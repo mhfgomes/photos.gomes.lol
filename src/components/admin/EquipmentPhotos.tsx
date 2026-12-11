@@ -16,11 +16,11 @@ import {
 } from '@/lib/equipment';
 import { equipmentImageCaption } from '@/lib/equipment-caption';
 import { adminSaveError, saveAdminForm, sendAdminForm, showAdminView } from '@/scripts/admin-save';
+import { Segmented, hint } from './admin-ui';
 import { ConfirmSubmit } from './ConfirmSubmit';
 import { FormActions } from './FormActions';
 import { useDirty } from './use-dirty';
 
-const hint = 'text-[13px] leading-snug text-quiet';
 const frameShadow = 'shadow-[0_1px_2px_rgb(0_0_0/0.12)]';
 /** Foto à esquerda e campos à direita; em mobile empilha. */
 const detailsLayout = 'grid gap-x-5 gap-y-3 sm:grid-cols-[minmax(0,15rem)_minmax(0,26rem)]';
@@ -207,9 +207,8 @@ function PendingRemoval({ item, image }: { item: EquipmentWithPhotos; image: Equ
         title="Concluir a remoção desta foto?"
         description="A foto já não aparece na página pública. Concluir apaga as versões que restam."
         confirmLabel="Concluir remoção">
-        <Button type="button" variant="outline" size="sm"
-          className="justify-self-start border-danger/40 text-danger hover:bg-danger/8 hover:text-danger">
-          <Trash2 aria-hidden="true" /> Concluir remoção
+        <Button type="button" variant="danger" size="sm" className="justify-self-start">
+          <Trash2 aria-hidden="true" /> Concluir remoção…
         </Button>
       </ConfirmSubmit>
     </li>
@@ -691,14 +690,7 @@ function GalleryPicker({
             }}
             placeholder="Procurar pelo título ou EXIF" aria-label="Procurar fotografias pelo título, câmara ou objetiva" className="pl-9" />
         </div>
-        <div role="group" aria-label="Mostrar" className="flex rounded-md bg-mat p-[3px]">
-          {filters.map(([value, label, total]) => (
-            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[3px] px-2.5 text-sm text-quiet transition-colors outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-pressed:bg-card aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.08)] sm:px-3">
-              {label} <span className="num font-normal text-quiet">{total}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented label="Mostrar" value={filter} onChange={setFilter} options={filters} />
       </div>
 
       {options.length === 0 ? (

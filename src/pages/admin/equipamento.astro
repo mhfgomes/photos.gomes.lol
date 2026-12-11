@@ -1,6 +1,7 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import PageHeader from '../../components/admin/PageHeader.astro';
+import { PageHeader } from '../../components/admin/PageHeader';
+import { buttonVariants } from '../../components/ui/button';
 import { EquipmentManager, type EquipmentFilters } from '../../components/admin/EquipmentManager';
 import { equipmentKinds } from '../../lib/equipment';
 import { listEquipment } from '../../lib/equipment-store';
@@ -27,16 +28,16 @@ const initialFilters: EquipmentFilters = {
   estado: estado === 'current' || estado === 'former' ? estado : 'todos',
   q: (params.get('q') ?? '').slice(0, 120),
 };
-const button = 'press-feedback inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/88 [&_svg]:size-4';
+
 ---
 <Admin title="Equipamento" section="equipamento">
   <PageHeader title="Equipamento">
-    <p slot="meta" class="mt-1.5 max-w-[60ch] text-quiet">
+    <span slot="meta" class="block max-w-[60ch]">
       Câmaras, objetivas e acessórios com que fotografas. Tudo o que guardares aqui fica público, agrupado por tipo.{' '}
-      <a href="/equipamento" class="whitespace-nowrap underline-offset-4 hover:text-ink hover:underline">Ver página pública</a>
-    </p>
+      <a href="/equipamento" target="_blank" rel="noopener" class="whitespace-nowrap underline-offset-4 hover:text-ink hover:underline">Ver página pública</a>
+    </span>
     {items.length > 0 && (
-      <a slot="actions" href={`/admin/equipamento/novo${initialFilters.tipo !== 'todos' ? `?tipo=${initialFilters.tipo}` : ''}`} class={button}>
+      <a slot="actions" href={`/admin/equipamento/novo${initialFilters.tipo !== 'todos' ? `?tipo=${initialFilters.tipo}` : ''}`} class={buttonVariants()}>
         <Plus aria-hidden="true" /> Adicionar equipamento
       </a>
     )}

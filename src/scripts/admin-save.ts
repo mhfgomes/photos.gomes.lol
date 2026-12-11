@@ -108,15 +108,19 @@ export function confirmDiscard({
   });
 }
 
+function inSection(name: string) {
+  return /^(o|a|os|as) /.test(name) ? `n${name}` : `em ${name}`;
+}
+
 /** Antes de sair da vista: só pergunta se houver alterações por guardar fora de `except`. */
 export async function confirmLeave(except?: Element | null) {
   const pending = dirtyForms(except);
   if (!pending.length) return true;
-  const names = [...new Set(pending.map((element) => element.dataset.dirtyLabel).filter(Boolean))];
+  const names = [...new Set(pending.map((element) => element.dataset.dirtyLabel).filter((name): name is string => Boolean(name)))];
   return confirmDiscard({
     title: 'Sair sem guardar?',
     description: names.length
-      ? `Há alterações por guardar em ${new Intl.ListFormat('pt-PT', { type: 'conjunction' }).format(names as string[])}. Se continuares, perdem-se.`
+      ? `Há alterações por guardar ${new Intl.ListFormat('pt-PT', { type: 'conjunction' }).format(names.map(inSection))}. Se continuares, perdem-se.`
       : 'Há alterações por guardar nesta página. Se continuares, perdem-se.',
     confirmLabel: 'Sair sem guardar',
   });

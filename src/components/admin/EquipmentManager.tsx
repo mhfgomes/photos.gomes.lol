@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Aperture, ArrowUpDown, Camera, ChevronRight, Package, Plus, Search, Trash2, X, type LucideIcon } from 'lucide-react';
+import { Aperture, ArrowUpDown, Camera, ChevronRight, Package, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   collectionStatusLabels, equipmentImage, equipmentKinds, equipmentPhotoCounts, type CollectionStatus,
   type EquipmentKind, type EquipmentWithPhotos,
 } from '@/lib/equipment';
 import { cn } from '@/lib/utils';
+import { EmptyState, FilterBar, ResultSummary, SearchField, Segmented, hint, normalize, rememberListAddress } from './admin-ui';
 import { ConfirmSubmit } from './ConfirmSubmit';
 import { EquipmentOrder } from './EquipmentOrder';
 
 export const kindIcons: Record<EquipmentKind, LucideIcon> = { camera: Camera, lens: Aperture, accessory: Package };
-const hint = 'text-[13px] leading-snug text-quiet';
 
 export type KindFilter = 'todos' | EquipmentKind;
 export type StatusFilter = 'todos' | CollectionStatus;
@@ -20,33 +19,11 @@ export interface EquipmentFilters { tipo: KindFilter; estado: StatusFilter; q: s
 /** Onde a lista estava (filtros e pesquisa), para a vista de cada item poder voltar ao mesmo sítio. */
 export const listAddressKey = 'equipamento:lista';
 
-const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-
 const statusOptions: [StatusFilter, string][] = [
   ['todos', 'Todos'],
   ['current', 'Na coleção'],
   ['former', 'Fora da coleção'],
 ];
-
-function Segmented<T extends string>({
-  label, value, options, onChange,
-}: {
-  label: string;
-  value: T;
-  options: [T, string, number][];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex min-w-0 overflow-x-auto rounded-md bg-mat p-[3px]">
-      {options.map(([option, text, total]) => (
-        <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)}
-          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[3px] px-2.5 text-sm whitespace-nowrap text-quiet transition-colors outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-pressed:bg-card aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.08)] sm:px-3">
-          {text} <span className="num font-normal text-quiet">{total}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Cover({ item }: { item: EquipmentWithPhotos }) {
   const cover = item.images.find((image) => !image.deleting);
@@ -81,7 +58,7 @@ function EquipmentRow({ item }: { item: EquipmentWithPhotos }) {
           title={`Concluir a remoção de «${item.name}»?`}
           description="As fotos do equipamento que restam são apagadas. As fotografias associadas continuam na galeria."
           confirmLabel="Concluir remoção">
-          <Button type="button" variant="outline" size="sm" className="border-danger/40 text-danger hover:bg-danger/8 hover:text-danger">
+          <Button type="button" variant="danger" size="sm">
             <Trash2 aria-hidden="true" /> Concluir remoção
           </Button>
         </ConfirmSubmit>
@@ -146,7 +123,7 @@ export function EquipmentManager({
       else url.searchParams.delete(name);
     }
     window.history.replaceState(window.history.state, '', url.pathname + url.search);
-    try { sessionStorage.setItem(listAddressKey, url.pathname + url.search); } catch {}
+    rememberListAddress(listAddressKey, url.pathname + url.search);
   }, [tipo, estado, q]);
 
   function stopOrdering(group: EquipmentKind) {
@@ -156,61 +133,45 @@ export function EquipmentManager({
 
   if (items.length === 0) {
     return (
-      <div className="border-t pt-6">
-        <p className="font-medium">Ainda não há equipamento.</p>
-        <p className="mt-1 max-w-[52ch] text-quiet">
+      <EmptyState title="Ainda não há equipamento."
+        actions={equipmentKinds.map(({ value, label }) => {
+          const Icon = kindIcons[value];
+          return (
+            <Button key={value} asChild variant={value === 'camera' ? 'default' : 'outline'}>
+              <a href={`/admin/equipamento/novo?tipo=${value}`}>
+                <Icon strokeWidth={1.6} aria-hidden="true" /> Adicionar {label.toLowerCase()}
+              </a>
+            </Button>
+          );
+        })}>
+        <p>
           Começa pela câmara que mais usas. Enquanto a lista estiver vazia, a página pública diz que ainda não há
           equipamento listado.
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          {equipmentKinds.map(({ value, label }) => {
-            const Icon = kindIcons[value];
-            return (
-              <a key={value} href={`/admin/equipamento/novo?tipo=${value}`}
-                className="press-feedback inline-flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-accent">
-                <Icon className="size-4" strokeWidth={1.6} aria-hidden="true" /> Adicionar {label.toLowerCase()}
-              </a>
-            );
-          })}
-        </div>
-      </div>
+      </EmptyState>
     );
   }
 
   return (
     <section aria-labelledby="lista-equipamento">
       <h2 id="lista-equipamento" className="sr-only">Equipamento</h2>
-      <div className="grid gap-3 border-y py-3 lg:flex lg:flex-wrap lg:items-center">
-        <div className="relative lg:w-72">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-quiet" />
-          <Input type="search" aria-label="Procurar pelo nome" placeholder="Procurar pelo nome" value={q}
-            onChange={(event) => set({ q: event.target.value })}
-            onKeyDown={(event) => { if (event.key === 'Escape' && q) { event.preventDefault(); set({ q: '' }); } }}
-            className="pl-9" />
-        </div>
+      <FilterBar>
+        <SearchField label="Procurar pelo nome" value={q} onChange={(value) => set({ q: value })} className="md:w-72" />
         <Segmented label="Tipo" value={tipo} onChange={(value) => set({ tipo: value })}
           options={[['todos', 'Todos', kindCounts('todos')],
             ...equipmentKinds.map(({ value, heading }) => [value, heading, kindCounts(value)] as [KindFilter, string, number])]} />
         <Segmented label="Estado" value={estado} onChange={(value) => set({ estado: value })}
           options={statusOptions.map(([value, label]) => [value, label, statusCounts(value)])} />
-      </div>
+      </FilterBar>
 
-      <div className="mt-3 mb-6 flex min-h-8 items-center justify-between gap-4 text-[13px] text-quiet" aria-live="polite">
-        <p className="num">
-          {filtered ? `${visible.length} de ${items.length}` : `${items.length} ${items.length === 1 ? 'item' : 'itens'}`}, pela ordem da página pública
-        </p>
-        {filtered && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => setFilters({ tipo: 'todos', estado: 'todos', q: '' })}>
-            <X aria-hidden="true" /> Limpar filtros
-          </Button>
-        )}
-      </div>
+      <ResultSummary onClear={filtered ? () => setFilters({ tipo: 'todos', estado: 'todos', q: '' }) : undefined}>
+        {filtered ? `${visible.length} de ${items.length}` : `${items.length} ${items.length === 1 ? 'item' : 'itens'}`}, pela ordem da página pública
+      </ResultSummary>
 
       {visible.length === 0 && (
-        <div className="grid justify-items-start gap-2 border-t pt-6">
-          <p className="font-medium">Nenhum equipamento corresponde a estes filtros.</p>
-          <p className="text-quiet">Experimenta outro tipo, outro estado ou outro nome.</p>
-        </div>
+        <EmptyState title="Nenhum equipamento corresponde a estes filtros.">
+          <p>Experimenta outro tipo, outro estado ou outro nome.</p>
+        </EmptyState>
       )}
 
       <div className="grid gap-10">
