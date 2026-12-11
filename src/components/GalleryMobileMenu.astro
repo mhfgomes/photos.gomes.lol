@@ -3,11 +3,10 @@ import { Menu, X } from 'lucide-react';
 import BrandMark from './BrandMark.astro';
 
 interface Props {
-  siteName: string;
   links: { href: string; label: string; current?: boolean; separated?: boolean }[];
 }
 
-const { siteName, links } = Astro.props;
+const { links } = Astro.props;
 const iconButton = 'grid size-11 shrink-0 place-items-center rounded-sm text-quiet hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/40';
 ---
 <button type="button" class:list={[iconButton, 'sm:hidden']} data-gallery-menu-open
@@ -19,9 +18,8 @@ const iconButton = 'grid size-11 shrink-0 place-items-center rounded-sm text-qui
   class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-paper p-0 text-ink">
   <div class="mx-auto min-h-full max-w-lg px-5 pt-6 pb-8">
     <div class="flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-2 text-[15px] font-medium tracking-[-0.01em] underline-offset-4 hover:underline">
-        <BrandMark />
-        {siteName}
+      <a href="/" aria-label="Página inicial" class="inline-flex min-h-11 min-w-11 items-center">
+        <BrandMark large />
       </a>
       <form method="dialog">
         <button type="submit" class={iconButton} aria-label="Fechar menu da galeria" autofocus>

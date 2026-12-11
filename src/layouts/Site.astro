@@ -46,9 +46,8 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
   <body class="flex min-h-svh flex-col">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-3 focus:py-2">Saltar para o conteúdo</a>
     <header class="mx-auto flex w-full max-w-[112rem] items-center justify-between gap-x-3 gap-y-3 px-5 pt-6 pb-10 sm:flex-wrap sm:gap-x-10 sm:px-8 md:pt-8 lg:px-12">
-      <a href="/" class="flex min-w-0 items-center gap-2 text-[15px] font-medium tracking-[-0.01em]">
-        <BrandMark />
-        <span class="truncate">{siteName}</span>
+      <a href="/" aria-label="Página inicial" class="inline-flex shrink-0 items-center">
+        <BrandMark large />
       </a>
       <nav aria-label="Galeria e equipamento" class="ml-auto hidden min-w-0 items-center gap-6 text-quiet sm:flex">
         <ul class="-mb-2 flex min-w-0 gap-x-6 overflow-x-auto pb-2 whitespace-nowrap">
@@ -63,7 +62,7 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
       </nav>
       <div class="flex shrink-0 items-center gap-2 sm:contents">
         <ThemeControl />
-        <GalleryMobileMenu siteName={siteName} links={[...links, equipmentLink]} />
+        <GalleryMobileMenu links={[...links, equipmentLink]} />
       </div>
     </header>
     <main id="conteudo" data-reveal-images class="page-content mx-auto w-full max-w-[112rem] flex-1 px-5 sm:px-8 lg:px-12">
