@@ -5,6 +5,7 @@ import { categories } from '../lib/gallery';
 import ThemeHead from '../components/theme/ThemeHead.astro';
 import ThemeControl from '../components/theme/ThemeControl.astro';
 import GalleryMobileMenu from '../components/GalleryMobileMenu.astro';
+import BrandMark from '../components/BrandMark.astro';
 
 interface Props {
   title?: string;
@@ -40,13 +41,15 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
     <ThemeHead />
     <ClientRouter fallback="swap" />
     <title>{title ? `${title} / ${siteName}` : `${siteName} / Fotografia`}</title>
-    <link rel="icon" href="/favicon.svg" />
     <slot name="head" />
   </head>
   <body class="flex min-h-svh flex-col">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-3 focus:py-2">Saltar para o conteúdo</a>
-    <header class="mx-auto flex w-full max-w-[112rem] flex-wrap items-center justify-between gap-x-3 gap-y-3 px-5 pt-6 pb-10 sm:gap-x-10 sm:px-8 md:pt-8 lg:px-12">
-      <a href="/" class="text-[15px] font-medium tracking-[-0.01em]">Mário Gomes</a>
+    <header class="mx-auto flex w-full max-w-[112rem] items-center justify-between gap-x-3 gap-y-3 px-5 pt-6 pb-10 sm:flex-wrap sm:gap-x-10 sm:px-8 md:pt-8 lg:px-12">
+      <a href="/" class="flex min-w-0 items-center gap-2 text-[15px] font-medium tracking-[-0.01em]">
+        <BrandMark />
+        <span class="truncate">{siteName}</span>
+      </a>
       <nav aria-label="Galeria e equipamento" class="ml-auto hidden min-w-0 items-center gap-6 text-quiet sm:flex">
         <ul class="-mb-2 flex min-w-0 gap-x-6 overflow-x-auto pb-2 whitespace-nowrap">
           {links.map((link) => (
@@ -58,7 +61,7 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
         <a href="/equipamento" class:list={[linkClass, 'shrink-0 border-l pl-6']}
           aria-current={equipment ? 'page' : undefined}>Equipamento</a>
       </nav>
-      <div class="flex items-center gap-2 sm:contents">
+      <div class="flex shrink-0 items-center gap-2 sm:contents">
         <ThemeControl />
         <GalleryMobileMenu siteName={siteName} links={[...links, equipmentLink]} />
       </div>

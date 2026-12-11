@@ -3,6 +3,7 @@ import '../../../styles/global.css';
 import ClerkClient from '../../../components/admin/ClerkClient.astro';
 import ThemeHead from '../../../components/theme/ThemeHead.astro';
 import ThemeControl from '../../../components/theme/ThemeControl.astro';
+import BrandMark from '../../../components/BrandMark.astro';
 import { buttonVariants } from '../../../components/ui/button';
 import { clerkEnabled, clerkReturnPath } from '../../../lib/clerk';
 import { CircleAlert } from 'lucide-react';
@@ -22,13 +23,15 @@ const denied = Astro.locals.clerkAdmin === 'other';
     <meta name="robots" content="noindex" />
     <ThemeHead />
     <title>{denied ? 'Sem acesso' : 'Entrar'} / Painel / Mário Gomes</title>
-    <link rel="icon" href="/favicon.svg" />
   </head>
   <body class="flex min-h-svh flex-col">
     <header class="border-b">
-      <div class="mx-auto flex h-14 max-w-[84rem] items-center gap-4 px-5 sm:px-8">
-        <span class="font-medium tracking-[-0.01em]">Mário Gomes <span class="font-normal text-quiet">/ Painel</span></span>
-        <div class="ml-auto flex items-center gap-3 sm:gap-5">
+      <div class="mx-auto flex h-14 max-w-[84rem] items-center gap-2 px-5 sm:gap-4 sm:px-8">
+        <div class="flex min-w-0 items-center gap-2 font-medium tracking-[-0.01em]">
+          <BrandMark />
+          <span class="truncate">Mário Gomes <span class="sr-only font-normal text-quiet sm:not-sr-only">/ Painel</span></span>
+        </div>
+        <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-5">
           <a href="/" class="text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">Ver galeria</a>
           <ThemeControl />
         </div>

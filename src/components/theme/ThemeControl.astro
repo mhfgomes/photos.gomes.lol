@@ -34,6 +34,7 @@ const options = [
       doc.documentElement.classList.toggle('dark', dark);
       doc.documentElement.dataset.tema = choice;
       doc.getElementById('theme-color')?.setAttribute('content', dark ? '#1d1d1b' : '#ebedf0');
+      doc.getElementById('site-icon')?.setAttribute('href', dark ? '/street-logo-dark.svg' : '/street-logo-light.svg');
       for (const input of inputs(doc)) input.checked = input.value === choice;
     }
 

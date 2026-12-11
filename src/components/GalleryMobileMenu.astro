@@ -1,5 +1,6 @@
 ---
 import { Menu, X } from 'lucide-react';
+import BrandMark from './BrandMark.astro';
 
 interface Props {
   siteName: string;
@@ -17,14 +18,17 @@ const iconButton = 'grid size-11 shrink-0 place-items-center rounded-sm text-qui
 <dialog id="menu-galeria" data-gallery-menu aria-label="Menu da galeria"
   class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-paper p-0 text-ink">
   <div class="mx-auto min-h-full max-w-lg px-5 pt-6 pb-8">
-    <header class="flex items-center justify-between gap-4">
-      <a href="/" class="text-[15px] font-medium tracking-[-0.01em] underline-offset-4 hover:underline">{siteName}</a>
+    <div class="flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2 text-[15px] font-medium tracking-[-0.01em] underline-offset-4 hover:underline">
+        <BrandMark />
+        {siteName}
+      </a>
       <form method="dialog">
         <button type="submit" class={iconButton} aria-label="Fechar menu da galeria" autofocus>
           <X className="size-5" strokeWidth={1.5} aria-hidden="true" />
         </button>
       </form>
-    </header>
+    </div>
     <nav aria-label="Galeria e equipamento" class="mt-10 sm:mt-14">
       <ul class="border-t border-rule">
         {links.map((link) => (

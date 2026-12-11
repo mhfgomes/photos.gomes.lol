@@ -5,6 +5,7 @@
  */
 ---
 <meta name="theme-color" content="#ebedf0" id="theme-color" />
+<link rel="icon" href="/street-logo-light.svg" type="image/svg+xml" id="site-icon" />
 <script is:inline>
   (() => {
     const root = document.documentElement;
@@ -18,5 +19,6 @@
     root.classList.toggle('dark', dark);
     root.dataset.tema = choice;
     document.getElementById('theme-color')?.setAttribute('content', dark ? '#1d1d1b' : '#ebedf0');
+    document.getElementById('site-icon')?.setAttribute('href', dark ? '/street-logo-dark.svg' : '/street-logo-light.svg');
   })();
 </script>
