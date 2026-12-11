@@ -23,12 +23,19 @@ export const equipmentImageProvenanceLabels = {
 
 export type EquipmentImageProvenance = keyof typeof equipmentImageProvenanceLabels;
 
+export interface EquipmentSpec {
+  label: string;
+  value: string;
+}
+
 export interface Equipment {
   id: string;
   kind: EquipmentKind;
   name: string;
   description: string;
   collection_status: CollectionStatus;
+  specs: EquipmentSpec[];
+  spec_source_url: string;
 }
 
 export interface EquipmentImage {
@@ -97,3 +104,6 @@ export const equipmentNameLimit = 120;
 export const equipmentDescriptionLimit = 1000;
 export const equipmentImageCreditLimit = 250;
 export const equipmentImageSourceLimit = 2048;
+export const equipmentSpecLimit = 24;
+export const equipmentSpecLabelLimit = 60;
+export const equipmentSpecValueLimit = 180;

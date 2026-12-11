@@ -3,7 +3,7 @@ import type {
   Equipment, EquipmentGalleryPhoto, EquipmentImage, EquipmentIndexEntry, EquipmentLink, EquipmentWithPhotos,
 } from './equipment';
 
-type EquipmentRow = Omit<EquipmentWithPhotos, 'images' | 'galleryPhotos'>;
+type EquipmentRow = Omit<EquipmentWithPhotos, 'images' | 'galleryPhotos' | 'specs'> & { specs: string };
 type LinkedPhoto = EquipmentGalleryPhoto & { equipment_id: string };
 
 export function equipmentStoragePrefix(id: string) {
@@ -20,7 +20,7 @@ async function loadEquipment(admin: boolean, id?: string): Promise<EquipmentWith
     return id ? query.bind(id) : query;
   };
   const [equipment, images, photos] = await env.DB.batch<EquipmentRow | EquipmentImage | LinkedPhoto>([
-    prepare(`SELECT e.* FROM equipment e WHERE ${visibility} ${byId} ORDER BY e.name`),
+    prepare(`SELECT e.* FROM equipment e WHERE ${visibility} ${byId} ORDER BY e.sort_order, e.name, e.id`),
     prepare(`SELECT i.id, i.equipment_id, i.alt, i.width, i.height, i.deleting,
       i.provenance, i.credit, i.source_url
       FROM equipment_images i JOIN equipment e ON e.id = i.equipment_id
@@ -31,7 +31,10 @@ async function loadEquipment(admin: boolean, id?: string): Promise<EquipmentWith
       ORDER BY p.published_at DESC, p.created_at DESC, p.id DESC`),
   ]);
   const items = new Map((equipment.results as EquipmentRow[]).map((item) => [
-    item.id, { ...item, images: [] as EquipmentImage[], galleryPhotos: [] as EquipmentGalleryPhoto[] },
+    item.id, {
+      ...item, specs: JSON.parse(item.specs) as Equipment['specs'],
+      images: [] as EquipmentImage[], galleryPhotos: [] as EquipmentGalleryPhoto[],
+    },
   ]));
   for (const image of images.results as EquipmentImage[]) items.get(image.equipment_id)?.images.push(image);
   for (const { equipment_id, ...photo } of photos.results as LinkedPhoto[]) {
@@ -51,16 +54,19 @@ export async function publishedEquipment(id: string) {
 
 export async function equipmentIndex(): Promise<EquipmentIndexEntry[]> {
   const { results } = await env.DB.prepare(`SELECT e.id, e.kind, e.name, e.description, e.collection_status,
+    e.specs, e.spec_source_url,
     i.id AS cover_id, i.alt AS cover_alt, i.width AS cover_width, i.height AS cover_height,
     (SELECT COUNT(*) FROM equipment_gallery_photos l JOIN photos p ON p.id = l.photo_id
       WHERE l.equipment_id = e.id AND p.status = 'published') AS galleryPhotoCount
     FROM equipment e LEFT JOIN equipment_images i ON i.id = (
       SELECT id FROM equipment_images WHERE equipment_id = e.id AND deleting = 0 ORDER BY created_at, id LIMIT 1
-    ) WHERE e.deleting = 0 ORDER BY e.name`).all<Equipment & {
+    ) WHERE e.deleting = 0 ORDER BY e.sort_order, e.name, e.id`).all<Omit<Equipment, 'specs'> & {
+      specs: string;
       cover_id: string | null; cover_alt: string; cover_width: number; cover_height: number; galleryPhotoCount: number;
     }>();
-  return results.map(({ cover_id, cover_alt, cover_width, cover_height, ...item }) => ({
-    ...item, cover: cover_id ? { id: cover_id, alt: cover_alt, width: cover_width, height: cover_height } : null,
+  return results.map(({ cover_id, cover_alt, cover_width, cover_height, specs, ...item }) => ({
+    ...item, specs: JSON.parse(specs) as Equipment['specs'],
+    cover: cover_id ? { id: cover_id, alt: cover_alt, width: cover_width, height: cover_height } : null,
   }));
 }
 

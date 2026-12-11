@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement, type RefObject, type SubmitEvent } from 'react';
 import { navigate } from 'astro:transitions/client';
-import { Aperture, Camera, ChevronDown, ImagePlus, Images, LoaderCircle, Package, Pencil, Plus, Trash2, X, type LucideIcon } from 'lucide-react';
+import { Aperture, ArrowUpDown, Camera, ChevronDown, ImagePlus, Images, LoaderCircle, Package, Pencil, Plus, Trash2, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,6 +14,8 @@ import {
 import { cn } from '@/lib/utils';
 import { ConfirmSubmit } from './ConfirmSubmit';
 import { validateOriginal } from '@/lib/prepare-photo';
+import { EquipmentSpecs } from './EquipmentSpecs';
+import { EquipmentOrder } from './EquipmentOrder';
 import {
   EquipmentPhotosPanel, ImageDetailsFields, PhotoStrip, photoSummary, sendWithImage, type Stage,
 } from './EquipmentPhotos';
@@ -92,6 +94,7 @@ function EquipmentFields({
   nameRef?: RefObject<HTMLInputElement | null>;
   disabled?: boolean;
 }) {
+  const [name, setName] = useState(item?.name ?? '');
   return (
     <>
       <input type="hidden" name="action" value="save-equipment" />
@@ -101,6 +104,7 @@ function EquipmentFields({
         <Label htmlFor={`${id}-nome`}>Nome</Label>
         <Input ref={nameRef} id={`${id}-nome`} name="name" defaultValue={item?.name} maxLength={equipmentNameLimit}
           required placeholder={examples[kind]} autoComplete="off" readOnly={disabled}
+          onChange={(event) => setName(event.target.value)}
           className="h-10 text-[16px] font-medium tracking-[-0.01em] placeholder:font-normal" />
       </div>
       <CollectionPicker id={id} defaultValue={item?.collection_status ?? 'current'} />
@@ -114,6 +118,8 @@ function EquipmentFields({
           Aparece por baixo do nome. Diz para que o usas ou porque o escolheste.
         </p>
       </div>
+      <EquipmentSpecs id={id} kind={kind} name={name} initialSpecs={item?.specs}
+        initialSource={item?.spec_source_url} disabled={disabled} />
     </>
   );
 }
@@ -363,7 +369,14 @@ export function EquipmentManager({
   openItem: string | null;
 }) {
   const [kind, setKind] = useState<EquipmentKind>('camera');
+  const [ordering, setOrdering] = useState<EquipmentKind | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const orderButtons = useRef(new Map<EquipmentKind, HTMLButtonElement>());
+
+  function stopOrdering(group: EquipmentKind) {
+    setOrdering(null);
+    requestAnimationFrame(() => orderButtons.current.get(group)?.focus());
+  }
 
   /** Os atalhos de cada grupo escolhem o tipo e levam o foco para o nome. */
   function startAdding(next: EquipmentKind) {
@@ -389,23 +402,47 @@ export function EquipmentManager({
             </p>
           </div>
         )}
-        <div className="grid gap-12">
+        <div className="grid grid-cols-1 gap-12">
           {equipmentKinds.map(({ value, label, heading }) => {
             const group = items.filter((item) => item.kind === value);
+            const active = group.filter((item) => !item.deleting);
             const Icon = icons[value];
+            const isOrdering = ordering === value && active.length > 1;
             return (
               <section key={value} aria-labelledby={`grupo-${value}`}>
-                <div className="mb-1 flex items-center justify-between gap-4">
+                <div className="mb-1 flex min-h-8 items-center justify-between gap-4">
                   <h3 id={`grupo-${value}`} className="flex items-center gap-2 text-[15px] font-medium">
                     <Icon className="size-4 text-quiet" strokeWidth={1.6} aria-hidden="true" />
                     {heading}
                     <span className="num font-normal text-quiet">{group.length}</span>
                   </h3>
-                  <Button type="button" variant="ghost" size="sm" className="text-quiet" onClick={() => startAdding(value)}>
-                    <Plus aria-hidden="true" /> Adicionar {label.toLowerCase()}
-                  </Button>
+                  <div className="flex shrink-0 items-center">
+                    {active.length > 1 && !isOrdering && (
+                      <Button ref={(node) => { if (node) orderButtons.current.set(value, node); }} type="button"
+                        variant="ghost" size="sm" className="text-quiet" onClick={() => setOrdering(value)}
+                        aria-label={`Ordenar ${heading.toLowerCase()}`}>
+                        <ArrowUpDown aria-hidden="true" /> <span className="hidden sm:inline">Ordenar</span>
+                      </Button>
+                    )}
+                    {!isOrdering && (
+                      <Button type="button" variant="ghost" size="sm" className="text-quiet" onClick={() => startAdding(value)}>
+                        <Plus aria-hidden="true" /> Adicionar {label.toLowerCase()}
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                {group.length > 0 ? (
+                {isOrdering ? (
+                  <div className="grid grid-cols-1 gap-4">
+                    <EquipmentOrder kind={value} heading={heading} items={active} onCancel={() => stopOrdering(value)} />
+                    {group.length > active.length && (
+                      <ul className="divide-y border-y" aria-label="Remoções por concluir, fora da ordem">
+                        {group.filter((item) => item.deleting).map((item) => (
+                          <EquipmentRow key={item.id} item={item} options={galleryOptions} initiallyOpen={false} />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : group.length > 0 ? (
                   <ul className="divide-y border-y">
                     {group.map((item) => (
                       <EquipmentRow key={item.id} item={item} options={galleryOptions} initiallyOpen={item.id === openItem} />

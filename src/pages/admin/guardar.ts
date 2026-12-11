@@ -26,6 +26,7 @@ function destination(form: FormData | null, error: string) {
     'save-equipment': ['/admin/equipamento',
       `/admin/equipamento?guardado=${id ? 'equipamento-guardado' : 'equipamento-adicionado'}`],
     'delete-equipment': ['/admin/equipamento', '/admin/equipamento?guardado=equipamento-removido'],
+    'reorder-equipment': [equipmentPage, withMessage(equipmentPage, 'guardado', 'equipamento-reordenado')],
     'save-equipment-links': [equipmentItem, withMessage(equipmentItem, 'guardado', 'fotografias-associadas')],
     'add-equipment-image': [equipmentItem, withMessage(equipmentItem, 'guardado', 'imagem-adicionada')],
     'edit-equipment-image': [equipmentItem, withMessage(equipmentItem, 'guardado', 'imagem-atualizada')],

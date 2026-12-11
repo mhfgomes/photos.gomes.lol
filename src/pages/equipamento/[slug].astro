@@ -4,6 +4,7 @@ import { collectionStatusLabels, equipmentIdFromPath, equipmentKinds, equipmentP
 import { publishedEquipment } from '../../lib/equipment-store';
 import { photoImage } from '../../lib/photo';
 import EquipmentFigure from '../../components/site/EquipmentFigure.astro';
+import { specSourceLabel } from '../../lib/equipment-source';
 
 const id = equipmentIdFromPath(Astro.params.slug);
 const item = id && await publishedEquipment(id);
@@ -17,6 +18,8 @@ const kind = equipmentKinds.find(({ value }) => value === item.kind)!;
 const former = item.collection_status === 'former';
 const photos = item.galleryPhotos;
 const [lead, ...rest] = item.images;
+const specs = item.specs;
+const source = specs.length && item.spec_source_url ? specSourceLabel(item.spec_source_url) : null;
 ---
 <Site title={item.name} description={item.description || `${kind.label} usada por Mário Gomes.`} equipment>
   <link slot="head" rel="canonical" href={new URL(canonical, Astro.url).href} />
@@ -39,8 +42,28 @@ const [lead, ...rest] = item.images;
       </p>
       {item.description ? (
         <p class="mt-8 max-w-[52ch] text-[16px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{item.description}</p>
-      ) : !lead && (
+      ) : !lead && !specs.length && (
         <p class="mt-8 text-quiet">Ainda não há detalhes sobre este equipamento.</p>
+      )}
+      {specs.length > 0 && (
+        <section class="mt-10 max-w-[52ch]" aria-labelledby="especificacoes">
+          <h2 id="especificacoes" class="text-[13px] text-quiet">Especificações</h2>
+          <dl class="mt-3 border-t text-[14px] leading-snug">
+            {specs.map((spec) => (
+              <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 border-b py-2.5 [overflow-wrap:anywhere]">
+                <dt class="text-quiet">{spec.label}</dt>
+                <dd>{spec.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {source && (
+            <p class="mt-3 text-[12px] leading-snug text-quiet [overflow-wrap:anywhere]">
+              Fonte: <a href={item.spec_source_url} rel="noreferrer noopener" class="underline underline-offset-2 hover:text-ink">
+                {source.title ? `${source.title}, ${source.site}` : source.site}
+              </a>
+            </p>
+          )}
+        </section>
       )}
     </header>
 

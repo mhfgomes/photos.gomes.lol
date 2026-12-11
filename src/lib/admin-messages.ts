@@ -11,6 +11,7 @@ export const savedMessages: Record<string, string> = {
   'equipamento-adicionado': 'Equipamento adicionado.',
   'equipamento-guardado': 'Equipamento atualizado.',
   'equipamento-removido': 'Equipamento removido.',
+  'equipamento-reordenado': 'Ordem do equipamento guardada.',
   'fotografias-associadas': 'Fotografias associadas atualizadas.',
   'imagem-adicionada': 'Imagem do equipamento adicionada.',
   'imagem-atualizada': 'Informações da imagem atualizadas.',

@@ -51,7 +51,11 @@ Para testar Clerk localmente, copia `.env.example` para `.dev.vars`, ativa as qu
 
 ## O painel
 
-O painel tem duas áreas: **Fotografias** (`/admin`, com filtros por estado, categoria e título guardados no endereço; `/admin/nova` para adicionar; `/admin/<id>` para editar) e **Categorias** (`/admin/categorias`, para criar, mudar o nome e remover). O tema claro ou escuro segue o sistema até escolheres outro no seletor do cabeçalho; a escolha fica guardada no browser.
+- **Fotografias** em `/admin`, com filtros guardados no endereço. Usa `/admin/nova` para adicionar uma foto.
+- **Categorias** em `/admin/categorias`, para criar, renomear ou remover.
+- **Equipamento** em `/admin/equipamento`, para gerir o inventário e as fotografias associadas. Podes escrever especificações ou rever as sugestões da Wikipédia e guardar a ordem dentro de cada tipo.
+
+O tema claro ou escuro segue o sistema até escolheres outro no seletor do cabeçalho. A escolha fica guardada no browser.
 
 ## Adicionar uma fotografia
 

@@ -4,7 +4,8 @@ import { imageKey, originalKey, slugify, technicalFields, variants, type Variant
 import { maxOriginalBytes, maxVariantBytes } from './photo';
 import {
   equipmentDescriptionLimit, equipmentImageCreditLimit, equipmentImageSourceLimit, equipmentKinds,
-  equipmentNameLimit, type EquipmentImage,
+  equipmentNameLimit, equipmentSpecLabelLimit, equipmentSpecLimit, equipmentSpecValueLimit,
+  type EquipmentImage, type EquipmentSpec,
 } from './equipment';
 import { equipmentStoragePrefix } from './equipment-store';
 
@@ -158,11 +159,58 @@ async function deleteCategory(form: FormData) {
   }
 }
 
+function sourceAddress(value: string) {
+  if (!value) return '';
+  const url = URL.parse(value);
+  if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+    throw new FormError('Introduz um endereço HTTP ou HTTPS válido para a fonte.');
+  }
+  return url.href;
+}
+
+function readEquipmentSpecs(form: FormData) {
+  if (!form.has('specs')) return null;
+  const raw = field(form, 'specs', 40_000, true);
+  let entries: unknown;
+  try {
+    entries = JSON.parse(raw);
+  } catch {
+    throw new FormError('Verifica as especificações do equipamento.');
+  }
+  if (!Array.isArray(entries) || entries.length > equipmentSpecLimit) {
+    throw new FormError(`Adiciona até ${equipmentSpecLimit} especificações.`);
+  }
+  const specs: EquipmentSpec[] = [];
+  const labels = new Set<string>();
+  for (const entry of entries) {
+    const label = typeof entry?.label === 'string' ? entry.label.trim() : '';
+    const value = typeof entry?.value === 'string' ? entry.value.trim() : '';
+    if (!label || !value || label.length > equipmentSpecLabelLimit || value.length > equipmentSpecValueLimit) {
+      throw new FormError('Preenche o nome e o valor de cada especificação.');
+    }
+    const key = label.toLocaleLowerCase('pt-PT');
+    if (labels.has(key)) throw new FormError('Cada especificação deve ter um nome distinto.');
+    labels.add(key);
+    specs.push({ label, value });
+  }
+  return JSON.stringify(specs);
+}
+
+function equipmentKind(form: FormData) {
+  const kind = field(form, 'kind', 20, true);
+  if (!equipmentKinds.some(({ value }) => value === kind)) {
+    throw new FormError('Escolhe um tipo de equipamento válido.');
+  }
+  return kind;
+}
+
 async function saveEquipment(form: FormData) {
   const id = field(form, 'id', 36);
   const name = field(form, 'name', equipmentNameLimit, true);
   const description = field(form, 'description', equipmentDescriptionLimit);
   const collectionStatus = field(form, 'collection_status', 20, form.has('collection_status')) || null;
+  const specs = readEquipmentSpecs(form);
+  const specSource = form.has('spec_source_url') ? sourceAddress(field(form, 'spec_source_url', equipmentImageSourceLimit)) : null;
   if (collectionStatus !== null && collectionStatus !== 'current' && collectionStatus !== 'former') {
     throw new FormError('Escolhe um estado válido para a coleção.');
   }
@@ -170,19 +218,20 @@ async function saveEquipment(form: FormData) {
   try {
     if (id) {
       const { meta } = await env.DB.prepare(`UPDATE equipment SET name = ?, description = ?,
-        collection_status = COALESCE(?, collection_status) WHERE id = ? AND deleting = 0`)
-        .bind(name, description, collectionStatus, id).run();
+        collection_status = COALESCE(?, collection_status), specs = COALESCE(?, specs),
+        spec_source_url = COALESCE(?, spec_source_url) WHERE id = ? AND deleting = 0`)
+        .bind(name, description, collectionStatus, specs, specSource, id).run();
       if (!meta.changes) throw new FormError('Este equipamento já não está disponível para edição.');
       return;
     }
 
-    const kind = field(form, 'kind', 20, true);
-    if (!equipmentKinds.some(({ value }) => value === kind)) {
-      throw new FormError('Escolhe um tipo de equipamento válido.');
-    }
+    const kind = equipmentKind(form);
     const newId = crypto.randomUUID();
-    const insert = env.DB.prepare('INSERT INTO equipment (id, kind, name, description, collection_status) VALUES (?, ?, ?, ?, ?)')
-      .bind(newId, kind, name, description, collectionStatus ?? 'current');
+    const insert = env.DB.prepare(`INSERT INTO equipment
+      (id, kind, name, description, collection_status, specs, spec_source_url, sort_order)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, COALESCE(MAX(sort_order) + 1, 0)
+      FROM equipment WHERE kind = ?2 AND deleting = 0`)
+      .bind(newId, kind, name, description, collectionStatus ?? 'current', specs ?? '[]', specSource ?? '');
     if (form.has('grelha') || form.has('detalhe')) {
       await storeEquipmentImage(form, async (image) => {
         await env.DB.batch([insert, insertEquipmentImage(newId, image)]);
@@ -196,6 +245,24 @@ async function saveEquipment(form: FormData) {
     }
     throw error;
   }
+}
+
+async function reorderEquipment(form: FormData) {
+  const kind = equipmentKind(form);
+  const ids = form.getAll('items');
+  if (new Set(ids).size !== ids.length || ids.some((id) => typeof id !== 'string' || id.length !== 36)) {
+    throw new FormError('A ordem do equipamento é inválida.');
+  }
+  const selection = JSON.stringify(ids);
+  const valid = `(SELECT COUNT(*) FROM equipment WHERE kind = ?1 AND deleting = 0) = json_array_length(?2)
+    AND NOT EXISTS (SELECT 1 FROM json_each(?2) AS wanted LEFT JOIN equipment e
+      ON e.id = wanted.value AND e.kind = ?1 AND e.deleting = 0 WHERE e.id IS NULL)`;
+  const [check] = await env.DB.batch<{ valid: number }>([
+    env.DB.prepare(`SELECT ${valid} AS valid`).bind(kind, selection),
+    env.DB.prepare(`UPDATE equipment SET sort_order = (SELECT key FROM json_each(?2) WHERE value = equipment.id)
+      WHERE kind = ?1 AND deleting = 0 AND ${valid}`).bind(kind, selection),
+  ]);
+  if (!check.results[0]?.valid) throw new FormError('A lista mudou. Recarrega a página antes de ordenar novamente.');
 }
 
 async function deleteEquipment(form: FormData) {
@@ -240,17 +307,11 @@ function equipmentImageDetails(form: FormData): EquipmentImageDetails {
   if (provenance !== 'own' && provenance !== 'illustrative' && provenance !== 'third_party') {
     throw new FormError('Escolhe uma origem válida para a imagem.');
   }
-  const source = field(form, 'source_url', equipmentImageSourceLimit);
-  const sourceUrl = source ? URL.parse(source) : null;
-  if (source && (!sourceUrl || !['https:', 'http:'].includes(sourceUrl.protocol)
-    || !sourceUrl.hostname || sourceUrl.username || sourceUrl.password)) {
-    throw new FormError('Introduz um endereço HTTP ou HTTPS válido para a fonte.');
-  }
   return {
     alt: field(form, 'alt', 250),
     provenance,
     credit: field(form, 'credit', equipmentImageCreditLimit),
-    source_url: sourceUrl?.href ?? '',
+    source_url: sourceAddress(field(form, 'source_url', equipmentImageSourceLimit)),
   };
 }
 
@@ -317,6 +378,7 @@ const actions = new Map([
   ['save-category', saveCategory],
   ['delete-category', deleteCategory],
   ['save-equipment', saveEquipment],
+  ['reorder-equipment', reorderEquipment],
   ['delete-equipment', deleteEquipment],
   ['save-equipment-links', saveEquipmentLinks],
   ['add-equipment-image', addEquipmentImage],
