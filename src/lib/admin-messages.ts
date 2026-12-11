@@ -8,6 +8,13 @@ export const savedMessages: Record<string, string> = {
   'categoria-criada': 'Categoria criada.',
   'categoria-renomeada': 'Nome da categoria alterado.',
   'categoria-removida': 'Categoria removida.',
+  'equipamento-adicionado': 'Equipamento adicionado.',
+  'equipamento-guardado': 'Equipamento atualizado.',
+  'equipamento-removido': 'Equipamento removido.',
+  'fotografias-associadas': 'Fotografias associadas atualizadas.',
+  'imagem-adicionada': 'Imagem do equipamento adicionada.',
+  'imagem-atualizada': 'Informações da imagem atualizadas.',
+  'imagem-removida': 'Imagem do equipamento removida.',
 };
 
 export function flashFrom(url: URL) {

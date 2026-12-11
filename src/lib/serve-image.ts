@@ -1,12 +1,13 @@
 import type { APIContext } from 'astro';
 import { env } from 'cloudflare:workers';
-import { imageKey, variants } from './gallery';
+import { imageKey, variants, type Variant } from './gallery';
+
+const headers = { 'Cache-Control': 'no-store' };
+const missing = () => new Response(null, { status: 404, headers });
 
 export async function serveImage({ params }: APIContext, admin = false) {
   const { id } = params;
   const variant = variants.find((name) => `${name}.webp` === params.variant);
-  const headers = { 'Cache-Control': 'no-store' };
-  const missing = () => new Response(null, { status: 404, headers });
   if (!id || !variant) return missing();
 
   const photo = await env.DB.prepare('SELECT status FROM photos WHERE id = ?')
@@ -15,7 +16,11 @@ export async function serveImage({ params }: APIContext, admin = false) {
     return missing();
   }
 
-  const object = await env.PHOTOS.get(imageKey(id, variant));
+  return serveWebp(id, variant);
+}
+
+export async function serveWebp(prefix: string, variant: Variant) {
+  const object = await env.PHOTOS.get(imageKey(prefix, variant));
   if (!object) return missing();
 
   return new Response(object.body, {

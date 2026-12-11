@@ -1,0 +1,82 @@
+---
+import Site from '../layouts/Site.astro';
+import { collectionStatusLabels, equipmentImage, equipmentKinds, equipmentPath } from '../lib/equipment';
+import { equipmentIndex } from '../lib/equipment-store';
+
+const equipment = await equipmentIndex();
+const groups = equipmentKinds
+  .map((kind) => ({ ...kind, items: equipment.filter((item) => item.kind === kind.value) }))
+  .filter(({ items }) => items.length > 0);
+
+// «2 câmaras, 3 objetivas e 1 acessório»
+const summary = new Intl.ListFormat('pt-PT', { type: 'conjunction' }).format(
+  groups.map(({ items, label, heading }) => `${items.length} ${(items.length === 1 ? label : heading).toLowerCase()}`),
+);
+const photoCount = (count: number) => `${count} ${count === 1 ? 'fotografia' : 'fotografias'}`;
+---
+<Site title="Equipamento" description="Câmaras, objetivas e acessórios com que Mário Gomes fotografa." equipment>
+  <header class="mb-16 grid grid-cols-1 md:mb-24 md:grid-cols-12 md:gap-x-8">
+    <h1 class="text-[clamp(2.25rem,6vw,4.75rem)] leading-[0.95] font-[440] tracking-[-0.035em] md:col-span-8">Equipamento</h1>
+    {groups.length > 0 && (
+      <p class="mt-3 text-quiet md:col-span-4 md:mt-0 md:self-end md:text-right">{summary}</p>
+    )}
+  </header>
+
+  {groups.length > 0 ? (
+    <div class="grid gap-14 md:gap-20">
+      {groups.map(({ value, heading, items }) => (
+        <section aria-labelledby={`equipamento-${value}`} class="grid grid-cols-1 md:grid-cols-12 md:gap-x-8">
+          <h2 id={`equipamento-${value}`}
+            class="mb-4 text-[15px] font-medium md:sticky md:top-8 md:col-span-3 md:mb-0 md:self-start md:border-t md:pt-5">
+            {heading}
+          </h2>
+          <ul class="border-t md:col-span-9 lg:col-span-8">
+            {items.map((item) => {
+              const former = item.collection_status === 'former';
+              return (
+                <li class="border-b">
+                  <a href={equipmentPath(item)}
+                    class="group grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 py-3 outline-offset-4 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] sm:gap-x-6 md:py-4">
+                    {item.cover ? (
+                      <span class="relative block aspect-[4/3] bg-mat">
+                        <img src={equipmentImage(item.cover.id, 'grelha')} alt=""
+                          width={item.cover.width} height={item.cover.height} loading="lazy" decoding="async"
+                          class="absolute inset-[10%] size-[80%] object-contain" />
+                      </span>
+                    ) : <span aria-hidden="true" class="block aspect-[4/3] border border-rule/60"></span>}
+                    <span class="grid min-w-0 gap-1">
+                      <span class:list={['text-[clamp(1.125rem,1.9vw,1.5rem)] leading-[1.15] font-[440] tracking-[-0.02em] [overflow-wrap:anywhere] decoration-1 underline-offset-[5px] group-hover:underline',
+                        former && 'text-quiet']}>
+                        {item.name}
+                      </span>
+                      <span class="flex flex-wrap gap-x-3 text-[13px] text-quiet">
+                        {former && (
+                          <span class="inline-flex items-center gap-1.5">
+                            <span aria-hidden="true" class="size-1.5 rounded-full border border-current"></span>
+                            {collectionStatusLabels.former}
+                          </span>
+                        )}
+                        {item.galleryPhotoCount > 0 && <span class="num sm:hidden">{photoCount(item.galleryPhotoCount)}</span>}
+                      </span>
+                    </span>
+                    <span class="num hidden text-[13px] text-quiet sm:block">
+                      {item.galleryPhotoCount > 0 && photoCount(item.galleryPhotoCount)}
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  ) : (
+    <section class="grid grid-cols-1 md:grid-cols-12 md:gap-x-8">
+      <div class="border-t pt-5 md:col-span-9 md:col-start-4 lg:col-span-8">
+        <h2 class="text-[15px] font-medium">Ainda não há equipamento listado.</h2>
+        <p class="mt-1 max-w-[48ch] text-quiet">As câmaras, objetivas e acessórios vão aparecer aqui.</p>
+        <p class="mt-4"><a href="/" class="underline underline-offset-4">Ver as fotografias</a></p>
+      </div>
+    </section>
+  )}
+</Site>

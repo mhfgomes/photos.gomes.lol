@@ -10,12 +10,14 @@ interface Props {
   description?: string;
   /** Slug da categoria ativa na navegação; '' para «Todas». */
   current?: string;
+  equipment?: boolean;
 }
 
 const {
   title,
   description = 'Fotografias de Mário Gomes: retratos, paisagens e animais.',
   current,
+  equipment = false,
 } = Astro.props;
 const siteName = 'Mário Gomes';
 const nav = await categories();
@@ -37,8 +39,8 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-3 focus:py-2">Saltar para o conteúdo</a>
     <header class="mx-auto flex w-full max-w-[112rem] flex-wrap items-center justify-between gap-x-10 gap-y-3 px-5 pt-6 pb-10 sm:px-8 md:pt-8 lg:px-12">
       <a href="/" class="text-[15px] font-medium tracking-[-0.01em]">Mário Gomes</a>
-      <nav aria-label="Categorias" class="order-last -mx-5 w-[calc(100%+2.5rem)] overflow-x-auto px-5 sm:order-none sm:mx-0 sm:ml-auto sm:w-auto sm:px-0">
-        <ul class="flex gap-x-6 whitespace-nowrap text-quiet">
+      <nav aria-label="Galeria e equipamento" class="order-last -mx-5 flex w-[calc(100%+2.5rem)] min-w-0 items-center gap-3 px-5 text-quiet sm:order-none sm:mx-0 sm:ml-auto sm:w-auto sm:gap-6 sm:px-0">
+        <ul class="flex min-w-0 gap-x-5 overflow-x-auto pr-4 pb-2 -mb-2 whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%-1.75rem),transparent)] sm:gap-x-6 sm:pr-0 sm:[mask-image:none]">
           <li><a href="/" class={linkClass} aria-current={current === '' ? 'page' : undefined}>Todas</a></li>
           {nav.map((category) => (
             <li>
@@ -47,10 +49,12 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
             </li>
           ))}
         </ul>
+        <a href="/equipamento" class:list={[linkClass, 'shrink-0 border-l pl-3 sm:pl-6']}
+          aria-current={equipment ? 'page' : undefined}>Equipamento</a>
       </nav>
       <ThemeControl />
     </header>
-    <main id="conteudo" class="page-content mx-auto w-full max-w-[112rem] flex-1 px-5 sm:px-8 lg:px-12">
+    <main id="conteudo" data-reveal-images class="page-content mx-auto w-full max-w-[112rem] flex-1 px-5 sm:px-8 lg:px-12">
       <slot />
     </main>
     <footer class="mx-auto mt-28 flex w-full max-w-[112rem] items-baseline justify-between gap-6 px-5 pt-6 pb-8 text-[13px] text-quiet sm:px-8 lg:px-12">
@@ -59,3 +63,7 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
     </footer>
   </body>
 </html>
+
+<script>
+  import '../scripts/reveal-images';
+</script>

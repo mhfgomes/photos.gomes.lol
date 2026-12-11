@@ -1,0 +1,36 @@
+---
+import { equipmentImage, type EquipmentImage } from '../../lib/equipment';
+import { equipmentImageCaption } from '../../lib/equipment-caption';
+
+interface Props {
+  image: EquipmentImage;
+  name: string;
+  /** Primeira foto do item: maior, carregada logo e em alta resolução. */
+  lead?: boolean;
+}
+
+const { image, name, lead = false } = Astro.props;
+const caption = equipmentImageCaption(image);
+---
+<figure>
+  <div class="relative aspect-[4/3] bg-mat">
+    <img src={equipmentImage(image.id, lead ? 'detalhe' : 'grelha')} alt={image.alt || name}
+      width={image.width} height={image.height} decoding="async"
+      loading={lead ? undefined : 'lazy'} fetchpriority={lead ? 'high' : undefined}
+      class:list={['absolute object-contain', lead ? 'inset-[7%] size-[86%]' : 'inset-[9%] size-[82%]']} />
+  </div>
+  {caption && (
+    <figcaption class="mt-1.5 text-[12px] leading-snug text-quiet [overflow-wrap:anywhere]">
+      {caption.label}{caption.label && caption.credit && '. '}
+      {caption.credit && (
+        <>
+          {caption.prefix}:{' '}
+          {caption.href ? (
+            <a href={caption.href} target="_blank" rel="noopener noreferrer nofollow"
+              class="underline decoration-rule underline-offset-2 transition-colors hover:text-ink hover:decoration-current">{caption.credit}</a>
+          ) : caption.credit}
+        </>
+      )}
+    </figcaption>
+  )}
+</figure>

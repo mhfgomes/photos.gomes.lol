@@ -9,13 +9,14 @@ import { CircleAlert, CircleCheck } from 'lucide-react';
 interface Props {
   title: string;
   /** Área ativa na navegação do painel. */
-  section: 'fotografias' | 'categorias';
+  section: 'fotografias' | 'categorias' | 'equipamento';
 }
 const { title, section } = Astro.props;
 const { error, saved } = flashFrom(Astro.url);
 const areas = [
   { id: 'fotografias', label: 'Fotografias', href: '/admin' },
   { id: 'categorias', label: 'Categorias', href: '/admin/categorias' },
+  { id: 'equipamento', label: 'Equipamento', href: '/admin/equipamento' },
 ] as const;
 ---
 <!doctype html>
@@ -37,7 +38,7 @@ const areas = [
           Mário Gomes <span class="font-normal text-quiet">/ Painel</span>
         </a>
         <nav aria-label="Áreas do painel" class="order-last -mx-5 w-[calc(100%+2.5rem)] border-t px-5 sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0">
-          <ul class="grid grid-cols-2 sm:flex sm:gap-8">
+          <ul class="grid grid-cols-3 sm:flex sm:gap-8">
             {areas.map((area) => (
               <li>
                 <a href={area.href} aria-current={section === area.id ? 'page' : undefined}

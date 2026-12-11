@@ -1,0 +1,103 @@
+---
+import Site from '../../layouts/Site.astro';
+import { collectionStatusLabels, equipmentIdFromPath, equipmentKinds, equipmentPath } from '../../lib/equipment';
+import { publishedEquipment } from '../../lib/equipment-store';
+import { photoImage } from '../../lib/photo';
+import EquipmentFigure from '../../components/site/EquipmentFigure.astro';
+
+const id = equipmentIdFromPath(Astro.params.slug);
+const item = id && await publishedEquipment(id);
+if (!item) return Astro.rewrite('/404');
+
+// Endereço canónico: o nome pode ter mudado desde que a ligação foi partilhada.
+const canonical = equipmentPath(item);
+if (Astro.params.slug !== canonical.slice('/equipamento/'.length)) return Astro.redirect(canonical, 301);
+
+const kind = equipmentKinds.find(({ value }) => value === item.kind)!;
+const former = item.collection_status === 'former';
+const photos = item.galleryPhotos;
+const [lead, ...rest] = item.images;
+---
+<Site title={item.name} description={item.description || `${kind.label} usada por Mário Gomes.`} equipment>
+  <link slot="head" rel="canonical" href={new URL(canonical, Astro.url).href} />
+
+  <nav aria-label="Caminho" class="mb-10 text-[13px] text-quiet md:mb-14">
+    <a href={`/equipamento#equipamento-${item.kind}`} class="group inline-flex items-center gap-2 py-1 hover:text-ink">
+      <span aria-hidden="true" class="inline-block transition-transform group-hover:-translate-x-0.5">←</span>
+      <span class="underline-offset-4 group-hover:underline">Todo o equipamento</span>
+    </a>
+  </nav>
+
+  <article class="grid grid-cols-1 gap-y-10 md:grid-cols-12 md:gap-x-8">
+    <header class="md:col-span-5 lg:col-span-4">
+      <p class="text-[13px] text-quiet">{kind.label}</p>
+      <h1 class:list={['mt-2 text-[clamp(2rem,4.4vw,3.5rem)] leading-[1] font-[440] tracking-[-0.03em] [overflow-wrap:anywhere]',
+        former && 'text-quiet']}>{item.name}</h1>
+      <p class="mt-4 inline-flex items-center gap-2 text-[13px] text-quiet">
+        <span aria-hidden="true" class:list={['size-1.5 rounded-full border border-current', !former && 'bg-current']}></span>
+        {collectionStatusLabels[item.collection_status]}
+      </p>
+      {item.description ? (
+        <p class="mt-8 max-w-[52ch] text-[16px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{item.description}</p>
+      ) : !lead && (
+        <p class="mt-8 text-quiet">Ainda não há detalhes sobre este equipamento.</p>
+      )}
+    </header>
+
+    {lead && (
+      <div class="grid gap-3 md:col-span-7 md:col-start-6">
+        <EquipmentFigure image={lead} name={item.name} lead />
+        {rest.length > 0 && (
+          <ul class="grid grid-cols-2 items-start gap-x-3 gap-y-3 sm:grid-cols-3" aria-label={`Outras fotos de ${item.name}`}>
+            {rest.map((image) => <li><EquipmentFigure image={image} name={item.name} /></li>)}
+          </ul>
+        )}
+      </div>
+    )}
+  </article>
+
+  {photos.length > 0 && (
+    <section class="mt-16 grid grid-cols-1 md:mt-24 md:grid-cols-12 md:gap-x-8" aria-label={`Fotografias feitas com ${item.name}`}>
+      <details class="disclosure border-y md:col-span-12" data-equipment-photos={item.id}>
+        <summary class="disclosure-summary flex cursor-pointer items-center justify-between gap-4 py-4 md:py-5">
+          <span class="min-w-0 text-[15px] font-medium">
+            Fotografias feitas com {item.name}
+            <span class="num ml-1.5 font-normal text-quiet">{photos.length}</span>
+          </span>
+          <span aria-hidden="true" class="disclosure-mark"></span>
+        </summary>
+        <ul class="grid grid-cols-2 gap-2 pb-6 sm:grid-cols-3 md:gap-3 md:pb-8 lg:grid-cols-4 xl:grid-cols-5">
+          {photos.map((photo) => (
+            <li>
+              <a href={`/foto/${photo.slug}?equipamento=${item.id}`} class="group block outline-offset-4">
+                <img src={photoImage(photo.id, 'grelha')} alt={photo.alt || photo.title}
+                  width={photo.width} height={photo.height} loading="lazy" decoding="async"
+                  class="aspect-[4/3] w-full bg-mat object-cover transition-opacity group-hover:opacity-85" />
+                <span class="mt-1.5 block truncate text-[13px] text-quiet group-hover:text-ink">{photo.title}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  )}
+
+  <script is:inline data-astro-rerun>
+    // Preserva o estado deste equipamento ao regressar de uma fotografia.
+    (() => {
+      const block = document.querySelector('[data-equipment-photos]');
+      if (!block) return;
+      const key = `equipamento-fotografias:${block.dataset.equipmentPhotos}`;
+      try {
+        if (localStorage.getItem(key) === 'aberto') {
+          block.classList.add('no-transition');
+          block.open = true;
+          requestAnimationFrame(() => requestAnimationFrame(() => block.classList.remove('no-transition')));
+        }
+      } catch {}
+      block.addEventListener('toggle', () => {
+        try { localStorage.setItem(key, block.open ? 'aberto' : 'fechado'); } catch {}
+      });
+    })();
+  </script>
+</Site>

@@ -1,0 +1,85 @@
+import { env } from 'cloudflare:workers';
+import type {
+  Equipment, EquipmentGalleryPhoto, EquipmentImage, EquipmentIndexEntry, EquipmentLink, EquipmentWithPhotos,
+} from './equipment';
+
+type EquipmentRow = Omit<EquipmentWithPhotos, 'images' | 'galleryPhotos'>;
+type LinkedPhoto = EquipmentGalleryPhoto & { equipment_id: string };
+
+export function equipmentStoragePrefix(id: string) {
+  return `equipment/${id}`;
+}
+
+async function loadEquipment(admin: boolean, id?: string): Promise<EquipmentWithPhotos[]> {
+  const visibility = admin ? '1 = 1' : 'e.deleting = 0';
+  const publicImages = admin ? visibility : `${visibility} AND i.deleting = 0`;
+  const photoVisibility = admin ? "p.status != 'deleting'" : "e.deleting = 0 AND p.status = 'published'";
+  const byId = id ? 'AND e.id = ?1' : '';
+  const prepare = (sql: string) => {
+    const query = env.DB.prepare(sql);
+    return id ? query.bind(id) : query;
+  };
+  const [equipment, images, photos] = await env.DB.batch<EquipmentRow | EquipmentImage | LinkedPhoto>([
+    prepare(`SELECT e.* FROM equipment e WHERE ${visibility} ${byId} ORDER BY e.name`),
+    prepare(`SELECT i.id, i.equipment_id, i.alt, i.width, i.height, i.deleting,
+      i.provenance, i.credit, i.source_url
+      FROM equipment_images i JOIN equipment e ON e.id = i.equipment_id
+      WHERE ${publicImages} ${byId} ORDER BY i.created_at, i.id`),
+    prepare(`SELECT l.equipment_id, p.id, p.slug, p.title, p.alt, p.width, p.height, p.status
+      FROM equipment_gallery_photos l JOIN equipment e ON e.id = l.equipment_id
+      JOIN photos p ON p.id = l.photo_id WHERE ${photoVisibility} ${byId}
+      ORDER BY p.published_at DESC, p.created_at DESC, p.id DESC`),
+  ]);
+  const items = new Map((equipment.results as EquipmentRow[]).map((item) => [
+    item.id, { ...item, images: [] as EquipmentImage[], galleryPhotos: [] as EquipmentGalleryPhoto[] },
+  ]));
+  for (const image of images.results as EquipmentImage[]) items.get(image.equipment_id)?.images.push(image);
+  for (const { equipment_id, ...photo } of photos.results as LinkedPhoto[]) {
+    items.get(equipment_id)?.galleryPhotos.push(photo);
+  }
+  return [...items.values()];
+}
+
+export function listEquipment(admin = false) {
+  return loadEquipment(admin);
+}
+
+export async function publishedEquipment(id: string) {
+  const [item] = await loadEquipment(false, id);
+  return item ?? null;
+}
+
+export async function equipmentIndex(): Promise<EquipmentIndexEntry[]> {
+  const { results } = await env.DB.prepare(`SELECT e.id, e.kind, e.name, e.description, e.collection_status,
+    i.id AS cover_id, i.alt AS cover_alt, i.width AS cover_width, i.height AS cover_height,
+    (SELECT COUNT(*) FROM equipment_gallery_photos l JOIN photos p ON p.id = l.photo_id
+      WHERE l.equipment_id = e.id AND p.status = 'published') AS galleryPhotoCount
+    FROM equipment e LEFT JOIN equipment_images i ON i.id = (
+      SELECT id FROM equipment_images WHERE equipment_id = e.id AND deleting = 0 ORDER BY created_at, id LIMIT 1
+    ) WHERE e.deleting = 0 ORDER BY e.name`).all<Equipment & {
+      cover_id: string | null; cover_alt: string; cover_width: number; cover_height: number; galleryPhotoCount: number;
+    }>();
+  return results.map(({ cover_id, cover_alt, cover_width, cover_height, ...item }) => ({
+    ...item, cover: cover_id ? { id: cover_id, alt: cover_alt, width: cover_width, height: cover_height } : null,
+  }));
+}
+
+export async function equipmentForPhoto(photoId: string) {
+  const { results } = await env.DB.prepare(`SELECT e.id, e.kind, e.name
+    FROM equipment_gallery_photos l JOIN equipment e ON e.id = l.equipment_id
+    JOIN photos p ON p.id = l.photo_id
+    WHERE l.photo_id = ? AND e.deleting = 0 AND p.status = 'published' ORDER BY e.name`)
+    .bind(photoId).all<EquipmentLink>();
+  return results;
+}
+
+export async function equipmentGalleryOptions() {
+  const { results } = await env.DB.prepare(`SELECT id, slug, title, alt, width, height, status
+    FROM photos WHERE status != 'deleting' ORDER BY created_at DESC, id DESC`).all<EquipmentGalleryPhoto>();
+  return results;
+}
+
+export function visibleEquipmentImage(id: string) {
+  return env.DB.prepare(`SELECT i.id FROM equipment_images i JOIN equipment e ON e.id = i.equipment_id
+    WHERE i.id = ? AND i.deleting = 0 AND e.deleting = 0`).bind(id).first<{ id: string }>();
+}
