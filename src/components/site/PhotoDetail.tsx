@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { equipmentPath, type EquipmentLink, type EquipmentPhotoNavigation } from '@/lib/equipment';
-import { monthYear, photoImage, technicalFields, type Photo } from '@/lib/photo';
+import { monthYear, photoImage, technicalFields, type Album, type Photo } from '@/lib/photo';
 
 type Link = Pick<Photo, 'slug' | 'title'> | null;
 
@@ -10,8 +10,8 @@ function EquipmentAnchor({ item, children }: { item: EquipmentLink; children: Re
   return <a href={equipmentPath(item)} className={equipmentLinkClass}>{children}</a>;
 }
 
-export function PhotoDetail({ photo, newer, older, equipment }: {
-  photo: Photo; newer: Link; older: Link; equipment: EquipmentPhotoNavigation;
+export function PhotoDetail({ photo, newer, older, equipment, album }: {
+  photo: Photo; newer: Link; older: Link; equipment: EquipmentPhotoNavigation; album: Pick<Album, 'slug' | 'title'> | null;
 }) {
   // Câmara e objetiva: o texto EXIF manda; em branco, vale o nome do equipamento associado.
   const linkedGear = { camera: equipment.camera, lens: equipment.lens } as const;
@@ -27,12 +27,15 @@ export function PhotoDetail({ photo, newer, older, equipment }: {
 
   return (
     <article>
-      {back && (
-        <nav aria-label="Voltar" className="-mt-4 mb-6 text-[13px] text-quiet md:-mt-6">
-          <a href={equipmentPath(back)} className="group inline-flex max-w-full items-center gap-2 py-1 hover:text-ink">
+      {(album || back) && (
+        <nav aria-label="Voltar" className="-mt-4 mb-6 flex flex-wrap gap-x-6 text-[13px] text-quiet md:-mt-6">
+          {album && <a href={`/album/${album.slug}`} className="inline-flex max-w-full items-center gap-2 py-1 underline-offset-4 hover:text-ink hover:underline">
+            <span aria-hidden="true">←</span> <span className="truncate">{album.title}</span>
+          </a>}
+          {back && <a href={equipmentPath(back)} className="group inline-flex max-w-full items-center gap-2 py-1 hover:text-ink">
             <span aria-hidden="true" className="inline-block transition-transform group-hover:-translate-x-0.5">←</span>
             <span className="truncate underline-offset-4 group-hover:underline">{back.name}</span>
-          </a>
+          </a>}
         </nav>
       )}
       <div className="flex justify-center">
@@ -56,9 +59,6 @@ export function PhotoDetail({ photo, newer, older, equipment }: {
             </a>
             {when && <>, {when}</>}
           </p>
-          {photo.caption && (
-            <p className="mt-6 max-w-[62ch] text-[16px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{photo.caption}</p>
-          )}
         </header>
 
         {hasSheet && (

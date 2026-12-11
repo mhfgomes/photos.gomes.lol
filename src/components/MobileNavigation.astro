@@ -1,0 +1,49 @@
+---
+import { Menu, X } from 'lucide-react';
+
+interface Props {
+  label: string;
+  buttonLabel: string;
+  links: { href: string; label: string; current?: boolean; separated?: boolean; reload?: boolean }[];
+}
+
+const { label, buttonLabel, links } = Astro.props;
+---
+<nav aria-label={label} class="sm:hidden">
+  <details data-mobile-navigation class="group relative">
+    <summary class="grid size-11 cursor-pointer list-none place-items-center rounded-sm text-quiet hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/40 group-open:text-ink [&::-webkit-details-marker]:hidden">
+      <span class="sr-only">{buttonLabel}</span>
+      <Menu className="size-5 group-open:hidden" strokeWidth={1.5} aria-hidden="true" />
+      <X className="hidden size-5 group-open:block" strokeWidth={1.5} aria-hidden="true" />
+    </summary>
+    <ul class="absolute right-0 top-full z-30 mt-1 grid max-h-[70svh] w-44 max-w-[calc(100vw-2.5rem)] overflow-y-auto rounded-sm border border-rule bg-paper px-2 py-1 shadow-sm">
+      {links.map((link) => (
+        <li class:list={['min-w-0', link.separated && 'border-t border-rule']}>
+          <a href={link.href} aria-current={link.current ? 'page' : undefined} data-astro-reload={link.reload || undefined}
+            class="flex min-h-11 items-center rounded-sm px-2 text-sm text-quiet underline-offset-4 hover:text-ink hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:underline">
+            <span class="min-w-0 [overflow-wrap:anywhere]">{link.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </details>
+</nav>
+
+<script>
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const navigation = document.querySelector<HTMLDetailsElement>('[data-mobile-navigation][open]');
+    if (navigation && (!navigation.contains(event.target) || event.target.closest('a'))) {
+      navigation.open = false;
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element)) return;
+    const navigation = event.target.closest<HTMLDetailsElement>('[data-mobile-navigation][open]');
+    if (!navigation) return;
+    event.preventDefault();
+    navigation.open = false;
+    navigation.querySelector('summary')?.focus();
+  });
+</script>

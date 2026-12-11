@@ -1,0 +1,68 @@
+---
+import { Menu, X } from 'lucide-react';
+
+interface Props {
+  siteName: string;
+  links: { href: string; label: string; current?: boolean; separated?: boolean }[];
+}
+
+const { siteName, links } = Astro.props;
+const iconButton = 'grid size-11 shrink-0 place-items-center rounded-sm text-quiet hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/40';
+---
+<button type="button" class:list={[iconButton, 'sm:hidden']} data-gallery-menu-open
+  aria-label="Abrir menu da galeria" aria-haspopup="dialog" aria-controls="menu-galeria">
+  <Menu className="size-5" strokeWidth={1.5} aria-hidden="true" />
+</button>
+
+<dialog id="menu-galeria" data-gallery-menu aria-label="Menu da galeria"
+  class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-paper p-0 text-ink">
+  <div class="mx-auto min-h-full max-w-lg px-5 pt-6 pb-8">
+    <header class="flex items-center justify-between gap-4">
+      <a href="/" class="text-[15px] font-medium tracking-[-0.01em] underline-offset-4 hover:underline">{siteName}</a>
+      <form method="dialog">
+        <button type="submit" class={iconButton} aria-label="Fechar menu da galeria" autofocus>
+          <X className="size-5" strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </form>
+    </header>
+    <nav aria-label="Galeria e equipamento" class="mt-10 sm:mt-14">
+      <ul class="border-t border-rule">
+        {links.map((link) => (
+          <li class:list={['border-b border-rule', link.separated && 'mt-7 border-t']}>
+            <a href={link.href} aria-current={link.current ? 'page' : undefined}
+              class="flex min-h-14 items-center py-3 text-[clamp(1.375rem,5.5vw,1.875rem)] leading-tight tracking-[-0.02em] text-quiet underline-offset-6 [overflow-wrap:anywhere] hover:text-ink hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:underline">
+              <span class="min-w-0">{link.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</dialog>
+
+<style is:global>
+  body:has(dialog[data-gallery-menu][open]) {
+    overflow: hidden;
+  }
+</style>
+
+<script>
+  function galleryMenu() {
+    return document.querySelector<HTMLDialogElement>('[data-gallery-menu]');
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('[data-gallery-menu-open]')) {
+      const menu = galleryMenu();
+      if (menu && !menu.open) menu.showModal();
+    } else if (event.target.closest('[data-gallery-menu] a')) {
+      galleryMenu()?.close();
+    }
+  });
+
+  document.addEventListener('astro:before-swap', () => galleryMenu()?.close());
+  matchMedia('(min-width: 40rem)').addEventListener('change', (event) => {
+    if (event.matches) galleryMenu()?.close();
+  });
+</script>

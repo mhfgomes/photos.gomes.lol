@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { CircleAlert, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { photoImage, shortDate, type Category, type Photo } from '@/lib/photo';
+import { photoImage, shortDate, type Album, type Photo } from '@/lib/photo';
 import { PhotoFields, initialValues, type PhotoValues } from './PhotoFields';
 import { DangerZone } from './admin-ui';
 import { ConfirmSubmit } from './ConfirmSubmit';
@@ -11,10 +11,10 @@ import { useDirty } from './use-dirty';
 
 interface PhotoEditorProps {
   photo: Photo;
-  categories: Category[];
+  albums: Pick<Album, 'id' | 'title' | 'category_name'>[];
 }
 
-export function PhotoEditor({ photo, categories }: PhotoEditorProps) {
+export function PhotoEditor({ photo, albums }: PhotoEditorProps) {
   const [values, setValues] = useState<PhotoValues>(() => initialValues(photo));
   const deleting = photo.status === 'deleting';
   const setValue = <K extends keyof PhotoValues>(name: K, value: PhotoValues[K]) =>
@@ -71,7 +71,7 @@ export function PhotoEditor({ photo, categories }: PhotoEditorProps) {
           <form ref={formRef} action="/admin/guardar" method="post" data-admin-save data-astro-reload className="grid gap-10">
             <input type="hidden" name="action" value="edit-photo" />
             <input type="hidden" name="id" value={photo.id} />
-            <PhotoFields categories={categories} values={values} onChange={setValue} idPrefix="editar" />
+            <PhotoFields albums={albums} values={values} onChange={setValue} idPrefix="editar" />
             <FormActions>
               <Button type="submit" disabled={!dirty}>Guardar alterações</Button>
               <Button type="button" variant="ghost" disabled={!dirty}

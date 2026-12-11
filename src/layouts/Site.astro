@@ -4,6 +4,7 @@ import { ClientRouter } from 'astro:transitions';
 import { categories } from '../lib/gallery';
 import ThemeHead from '../components/theme/ThemeHead.astro';
 import ThemeControl from '../components/theme/ThemeControl.astro';
+import GalleryMobileMenu from '../components/GalleryMobileMenu.astro';
 
 interface Props {
   title?: string;
@@ -21,6 +22,13 @@ const {
 } = Astro.props;
 const siteName = 'Mário Gomes';
 const nav = await categories();
+const links = [
+  { href: '/', label: 'Todas', current: current === '' },
+  ...nav.map((category) => ({
+    href: `/categoria/${category.slug}`, label: category.name, current: current === category.slug,
+  })),
+];
+const equipmentLink = { href: '/equipamento', label: 'Equipamento', current: equipment, separated: true };
 const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:text-ink hover:underline aria-[current=page]:text-ink aria-[current=page]:underline';
 ---
 <!doctype html>
@@ -37,22 +45,23 @@ const linkClass = 'underline-offset-[6px] decoration-1 transition-colors hover:t
   </head>
   <body class="flex min-h-svh flex-col">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-3 focus:py-2">Saltar para o conteúdo</a>
-    <header class="mx-auto flex w-full max-w-[112rem] flex-wrap items-center justify-between gap-x-10 gap-y-3 px-5 pt-6 pb-10 sm:px-8 md:pt-8 lg:px-12">
+    <header class="mx-auto flex w-full max-w-[112rem] flex-wrap items-center justify-between gap-x-3 gap-y-3 px-5 pt-6 pb-10 sm:gap-x-10 sm:px-8 md:pt-8 lg:px-12">
       <a href="/" class="text-[15px] font-medium tracking-[-0.01em]">Mário Gomes</a>
-      <nav aria-label="Galeria e equipamento" class="order-last -mx-5 flex w-[calc(100%+2.5rem)] min-w-0 items-center gap-3 px-5 text-quiet sm:order-none sm:mx-0 sm:ml-auto sm:w-auto sm:gap-6 sm:px-0">
-        <ul class="flex min-w-0 gap-x-5 overflow-x-auto pr-4 pb-2 -mb-2 whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%-1.75rem),transparent)] sm:gap-x-6 sm:pr-0 sm:[mask-image:none]">
-          <li><a href="/" class={linkClass} aria-current={current === '' ? 'page' : undefined}>Todas</a></li>
-          {nav.map((category) => (
+      <nav aria-label="Galeria e equipamento" class="ml-auto hidden min-w-0 items-center gap-6 text-quiet sm:flex">
+        <ul class="-mb-2 flex min-w-0 gap-x-6 overflow-x-auto pb-2 whitespace-nowrap">
+          {links.map((link) => (
             <li>
-              <a href={`/categoria/${category.slug}`} class={linkClass}
-                aria-current={current === category.slug ? 'page' : undefined}>{category.name}</a>
+              <a href={link.href} class={linkClass} aria-current={link.current ? 'page' : undefined}>{link.label}</a>
             </li>
           ))}
         </ul>
-        <a href="/equipamento" class:list={[linkClass, 'shrink-0 border-l pl-3 sm:pl-6']}
+        <a href="/equipamento" class:list={[linkClass, 'shrink-0 border-l pl-6']}
           aria-current={equipment ? 'page' : undefined}>Equipamento</a>
       </nav>
-      <ThemeControl />
+      <div class="flex items-center gap-2 sm:contents">
+        <ThemeControl />
+        <GalleryMobileMenu siteName={siteName} links={[...links, equipmentLink]} />
+      </div>
     </header>
     <main id="conteudo" data-reveal-images class="page-content mx-auto w-full max-w-[112rem] flex-1 px-5 sm:px-8 lg:px-12">
       <slot />

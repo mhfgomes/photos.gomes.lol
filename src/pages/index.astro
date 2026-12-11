@@ -1,26 +1,12 @@
 ---
 import Site from '../layouts/Site.astro';
-import { LeadPlate } from '../components/site/LeadPlate';
-import { PhotoSequence } from '../components/site/PhotoSequence';
+import { AlbumGallery } from '../components/site/AlbumGallery';
 import { EmptyPage } from '../components/site/EmptyPage';
-import { publishedPhotos } from '../lib/gallery';
+import { listAlbums } from '../lib/albums';
 
-const [lead, ...rest] = await publishedPhotos();
+const albums = await listAlbums();
 ---
 <Site current="">
-  <h1 class="sr-only">Fotografias de Mário Gomes</h1>
-  {lead ? (
-    <>
-      <LeadPlate photo={lead} />
-      {rest.length > 0 && (
-        <div class="mt-24 md:mt-40">
-          <PhotoSequence photos={rest} eagerCount={2} />
-        </div>
-      )}
-    </>
-  ) : (
-    <EmptyPage title="Ainda não há fotografias publicadas.">
-      <p>As primeiras imagens vão aparecer aqui.</p>
-    </EmptyPage>
-  )}
+  <h1 class="sr-only">Álbuns de Mário Gomes</h1>
+  {albums.length ? <AlbumGallery albums={albums} featured /> : <EmptyPage title="Ainda não há álbuns publicados." />}
 </Site>

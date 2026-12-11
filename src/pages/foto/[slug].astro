@@ -4,17 +4,20 @@ import { PhotoDetail } from '../../components/site/PhotoDetail';
 import { neighbours, publishedPhoto } from '../../lib/gallery';
 import { equipmentPhotoNavigation } from '../../lib/equipment';
 import { equipmentForPhoto } from '../../lib/equipment-store';
+import { adminAlbum } from '../../lib/albums';
 
 const photo = Astro.params.slug && await publishedPhoto(Astro.params.slug);
 if (!photo) return Astro.rewrite('/404');
-const [{ newer, older }, linked] = await Promise.all([neighbours(photo), equipmentForPhoto(photo.id)]);
+const [{ newer, older }, linked, album] = await Promise.all([
+  neighbours(photo), equipmentForPhoto(photo.id), adminAlbum(photo.album_id),
+]);
 // `?equipamento=` só conta quando aponta para equipamento realmente associado a esta fotografia.
 const equipment = equipmentPhotoNavigation(photo, linked, Astro.url.searchParams.get('equipamento'));
 ---
-<Site title={photo.title} description={photo.caption || photo.title} current={photo.category_slug}>
+<Site title={photo.title} description={photo.title} current={photo.category_slug}>
   {newer && <link slot="head" rel="prev" href={`/foto/${newer.slug}`} />}
   {older && <link slot="head" rel="next" href={`/foto/${older.slug}`} />}
-  <PhotoDetail photo={photo} newer={newer} older={older} equipment={equipment} />
+  <PhotoDetail photo={photo} newer={newer} older={older} equipment={equipment} album={album} />
 </Site>
 
 <script>

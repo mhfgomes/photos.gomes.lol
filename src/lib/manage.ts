@@ -10,6 +10,7 @@ import {
 import { equipmentStoragePrefix } from './equipment-store';
 
 class FormError extends Error {}
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function field(form: FormData, name: string, max = 120, required = false) {
   const value = form.get(name);
@@ -20,15 +21,9 @@ function field(form: FormData, name: string, max = 120, required = false) {
   return text;
 }
 
-async function photoFields(form: FormData) {
-  const title = field(form, 'title', 120, true);
-  const category = field(form, 'category', 120, true);
-  if (!await env.DB.prepare('SELECT id FROM categories WHERE id = ?').bind(category).first()) {
-    throw new FormError('Escolhe uma categoria existente.');
-  }
-
+function photoFields(form: FormData) {
   return [
-    title, category, field(form, 'caption', 3000), field(form, 'alt', 250),
+    field(form, 'title', 120, true), field(form, 'alt', 250),
     ...technicalFields.map(([name]) => field(form, name, 150)),
   ] as const;
 }
@@ -80,26 +75,39 @@ async function storeVariants(
 
 async function addPhoto(form: FormData) {
   const original = readOriginal(form);
-  const fields = await photoFields(form);
+  const album = field(form, 'album', 36, true);
+  const uploadId = field(form, 'upload_id', 36);
+  if (uploadId && !uuid.test(uploadId)) throw new FormError('O identificador do carregamento é inválido.');
+  const id = uploadId || crypto.randomUUID();
+  const existing = uploadId && await env.DB.prepare('SELECT album_id FROM photos WHERE id = ?').bind(id).first<{ album_id: string }>();
+  if (existing) {
+    if (existing.album_id === album) return;
+    throw new FormError('Esta fotografia já foi guardada noutro álbum.');
+  }
+  const fields = photoFields(form);
   const [detail, grid] = await Promise.all([
     readVariant(form, 'detalhe'), readVariant(form, 'grelha'),
   ]);
-  const id = crypto.randomUUID();
   const slug = `${slugify(fields[0]) || 'foto'}-${id.slice(0, 8)}`;
   const status = photoStatus(form);
   const filename = original.name.replace(/[/\\\p{Cc}]/gu, '_').slice(0, 180).toWellFormed();
   try {
     await storeVariants(id, grid.bytes, detail.bytes);
     await env.PHOTOS.put(originalKey(id), original, { customMetadata: { filename } });
-    await env.DB.prepare(`INSERT INTO photos
-      (id, slug, title, category_id, caption, alt, camera, lens, aperture, focal_length,
-        shutter, iso, width, height, status, published_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'published' THEN CURRENT_TIMESTAMP END)`)
-      .bind(id, slug, ...fields, detail.width, detail.height, status, status).run();
+    const { meta } = await env.DB.prepare(`INSERT INTO photos
+      (id, slug, title, category_id, alt, camera, lens, aperture, focal_length,
+        shutter, iso, width, height, status, published_at, album_id, album_position)
+      SELECT ?, ?, ?, a.category_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        CASE WHEN ? = 'published' THEN CURRENT_TIMESTAMP END, a.id,
+        COALESCE((SELECT MAX(p.album_position) + 1 FROM photos p WHERE p.album_id = a.id), 0)
+      FROM albums a WHERE a.id = ?`)
+      .bind(id, slug, ...fields, detail.width, detail.height, status, status, album).run();
+    if (!meta.changes) throw new FormError('Este álbum já não está disponível.');
   } catch (error) {
     try {
-      const row = await env.DB.prepare('SELECT id FROM photos WHERE id = ?').bind(id).first();
+      const row = await env.DB.prepare('SELECT album_id FROM photos WHERE id = ?').bind(id).first<{ album_id: string }>();
       if (!row) await env.PHOTOS.delete(storedImageKeys(id));
+      else if (uploadId && row.album_id === album) return;
     } catch (cleanupError) {
       console.error('Falha ao reconciliar o upload', id, cleanupError);
     }
@@ -109,23 +117,64 @@ async function addPhoto(form: FormData) {
 
 async function editPhoto(form: FormData) {
   const id = field(form, 'id', 36, true);
-  const fields = await photoFields(form);
+  const album = field(form, 'album', 36);
+  const fields = photoFields(form);
   const status = photoStatus(form);
-  const result = await env.DB.prepare(`UPDATE photos
-    SET title = ?, category_id = ?, caption = ?, alt = ?, camera = ?, lens = ?,
+  const result = await env.DB.prepare(`UPDATE photos AS p
+    SET title = ?, alt = ?, camera = ?, lens = ?,
       aperture = ?, focal_length = ?, shutter = ?, iso = ?, status = ?,
-      published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, CURRENT_TIMESTAMP) END
-    WHERE id = ? AND status != 'deleting'`).bind(...fields, status, status, id).run();
-  if (!result.meta.changes) throw new FormError('Esta fotografia já não está disponível para edição.');
+      published_at = CASE WHEN ? = 'published' THEN COALESCE(p.published_at, CURRENT_TIMESTAMP) END,
+      category_id = a.category_id, album_id = a.id,
+      album_position = CASE WHEN p.album_id = a.id THEN p.album_position ELSE
+        COALESCE((SELECT MAX(other.album_position) + 1 FROM photos other WHERE other.album_id = a.id), 0) END
+    FROM albums a
+    WHERE a.id = COALESCE(NULLIF(?, ''), p.album_id) AND p.id = ? AND p.status != 'deleting'`)
+    .bind(...fields, status, status, album, id).run();
+  if (!result.meta.changes) throw new FormError('Esta fotografia ou o álbum escolhido já não está disponível.');
 }
 
 async function deletePhoto(form: FormData) {
   const id = field(form, 'id', 36, true);
-  const result = await env.DB.prepare("UPDATE photos SET status = 'deleting' WHERE id = ?")
-    .bind(id).run();
-  if (!result.meta.changes) return;
+  const photo = await env.DB.prepare("UPDATE photos SET status = 'deleting' WHERE id = ? RETURNING album_id")
+    .bind(id).first<{ album_id: string }>();
+  if (!photo) return;
+  form.set('album', photo.album_id);
   await env.PHOTOS.delete(storedImageKeys(id));
   await env.DB.prepare("DELETE FROM photos WHERE id = ? AND status = 'deleting'").bind(id).run();
+}
+
+async function saveAlbum(form: FormData) {
+  const id = field(form, 'id', 36);
+  const title = field(form, 'title', 120, true);
+  const description = field(form, 'description', 3000);
+  const category = field(form, 'category', 120, true);
+  const status = photoStatus(form);
+  if (!await env.DB.prepare('SELECT id FROM categories WHERE id = ?').bind(category).first()) {
+    throw new FormError('Escolhe uma categoria existente.');
+  }
+  if (id) {
+    const [result] = await env.DB.batch([
+      env.DB.prepare(`UPDATE albums SET title = ?, description = ?, category_id = ?, status = ?,
+        published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, CURRENT_TIMESTAMP) END WHERE id = ?`)
+        .bind(title, description, category, status, status, id),
+      env.DB.prepare('UPDATE photos SET category_id = ? WHERE album_id = ? AND category_id != ?')
+        .bind(category, id, category),
+    ]);
+    if (!result.meta.changes) throw new FormError('Este álbum já não está disponível.');
+    return;
+  }
+  const created = crypto.randomUUID();
+  const slug = `${slugify(title) || 'album'}-${created.slice(0, 8)}`;
+  await env.DB.prepare(`INSERT INTO albums (id, slug, category_id, title, description, status)
+    VALUES (?, ?, ?, ?, ?, 'draft')`).bind(created, slug, category, title, description).run();
+  form.set('created', created);
+}
+
+async function deleteAlbum(form: FormData) {
+  const id = field(form, 'id', 36, true);
+  const { meta } = await env.DB.prepare(`DELETE FROM albums WHERE id = ?1
+    AND NOT EXISTS (SELECT 1 FROM photos WHERE album_id = ?1)`).bind(id).run();
+  if (!meta.changes) throw new FormError('O álbum já não está disponível ou ainda contém fotografias.');
 }
 
 async function saveCategory(form: FormData) {
@@ -153,9 +202,9 @@ async function saveCategory(form: FormData) {
 async function deleteCategory(form: FormData) {
   const id = field(form, 'id', 120, true);
   const result = await env.DB.prepare(`DELETE FROM categories WHERE id = ?
-    AND NOT EXISTS (SELECT 1 FROM photos WHERE category_id = ?)`).bind(id, id).run();
+    AND NOT EXISTS (SELECT 1 FROM albums WHERE category_id = ?)`).bind(id, id).run();
   if (!result.meta.changes) {
-    throw new FormError('Move ou apaga as fotografias desta categoria antes de a remover.');
+    throw new FormError('Move ou apaga os álbuns desta categoria antes de a remover.');
   }
 }
 
@@ -407,6 +456,8 @@ async function deleteEquipmentImage(form: FormData) {
 }
 
 const actions = new Map([
+  ['save-album', saveAlbum],
+  ['delete-album', deleteAlbum],
   ['add-photo', addPhoto],
   ['edit-photo', editPhoto],
   ['delete-photo', deletePhoto],

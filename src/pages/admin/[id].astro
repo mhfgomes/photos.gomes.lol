@@ -4,15 +4,19 @@ import { PageHeader } from '../../components/admin/PageHeader';
 import { env } from 'cloudflare:workers';
 import { PhotoEditor } from '../../components/admin/PhotoEditor';
 import { buttonVariants } from '../../components/ui/button';
-import { adminPhoto, categories, originalKey, statusLabels } from '../../lib/gallery';
+import { adminPhoto, originalKey, statusLabels } from '../../lib/gallery';
 import { ArrowUpRight, Download } from 'lucide-react';
+import { listAlbums } from '../../lib/albums';
 
 const photo = Astro.params.id && await adminPhoto(Astro.params.id);
 if (!photo) return Astro.rewrite('/404');
-const [allCategories, original] = await Promise.all([
-  categories(),
+const [albumList, original] = await Promise.all([
+  listAlbums({ admin: true }),
   photo.status === 'deleting' ? null : env.PHOTOS.head(originalKey(photo.id)),
 ]);
+const album = albumList.find(({ id }) => id === photo.album_id);
+const photoVisible = photo.status === 'published' && album?.status === 'published';
+const albumOptions = albumList.map(({ id, title, category_name }) => ({ id, title, category_name }));
 const filename = original?.customMetadata?.filename;
 const statusClass = {
   published: 'text-published',
@@ -22,26 +26,26 @@ const statusClass = {
 const outline = buttonVariants({ variant: 'outline' });
 ---
 <Admin title={photo.title} section="fotografias">
-  <PageHeader title={photo.title} back={{ href: '/admin', label: 'Fotografias', listKey: 'fotografias:lista' }}>
+  <PageHeader title={photo.title} back={album ? { href: `/admin/album/${album.id}`, label: album.title } : { href: '/admin', label: 'Álbuns', listKey: 'albuns:lista' }}>
     <span slot="meta" class="flex flex-wrap items-center gap-x-4">
       <span class:list={['inline-flex items-center gap-1.5 font-medium', statusClass]}>
         <span aria-hidden="true" class:list={['size-1.5 rounded-full', photo.status === 'draft' ? 'border border-current' : 'bg-current']}></span>
-        {statusLabels[photo.status]}
+        {photo.status === 'published' && !photoVisible ? 'Visível quando o álbum for publicado' : statusLabels[photo.status]}
       </span>
       <a href={`/admin?categoria=${photo.category_slug}`} class="underline-offset-4 hover:text-ink hover:underline">{photo.category_name}</a>
     </span>
-    {(original || photo.status === 'published') && (
+    {(original || photoVisible) && (
       <Fragment slot="actions">
         {original && (
           <a href={`/admin/originais/${photo.id}`} download class={outline} title={filename ? `Descarregar ${filename}` : undefined}>
             <Download aria-hidden="true" /> Descarregar original
           </a>
         )}
-        {photo.status === 'published' && (
+        {photoVisible && (
           <a href={`/foto/${photo.slug}`} target="_blank" rel="noopener" class={outline}>Ver na galeria <ArrowUpRight aria-hidden="true" /></a>
         )}
       </Fragment>
     )}
   </PageHeader>
-  <PhotoEditor client:load photo={photo} categories={allCategories} />
+  <PhotoEditor client:load photo={photo} albums={albumOptions} />
 </Admin>

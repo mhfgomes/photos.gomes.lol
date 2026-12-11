@@ -23,14 +23,36 @@ export interface Photo extends Record<TechnicalField, string> {
   category_id: string;
   category_name: string;
   category_slug: string;
+  album_id: string;
+  album_position: number;
   title: string;
-  caption: string;
   alt: string;
   width: number;
   height: number;
   status: 'draft' | 'published' | 'deleting';
   created_at: string;
   published_at: string | null;
+}
+
+export interface Album {
+  id: string;
+  slug: string;
+  category_id: string;
+  category_name: string;
+  category_slug: string;
+  title: string;
+  description: string;
+  status: 'draft' | 'published';
+  published_at: string | null;
+}
+
+export interface AlbumSummary extends Album {
+  total: number;
+  cover: Pick<Photo, 'id' | 'alt' | 'width' | 'height'> | null;
+}
+
+export function albumCount(count: number) {
+  return count === 1 ? '1 álbum' : `${count} álbuns`;
 }
 
 export const statusLabels: Record<Photo['status'], string> = {

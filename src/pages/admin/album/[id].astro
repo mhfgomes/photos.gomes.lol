@@ -1,0 +1,52 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { PageHeader } from '../../../components/admin/PageHeader';
+import { AlbumForm, DeleteAlbum } from '../../../components/admin/AlbumForm';
+import { AlbumUpload } from '../../../components/admin/AlbumUpload';
+import { buttonVariants } from '../../../components/ui/button';
+import { albumPhotos, categories, photoCount, photoImage, statusLabels } from '../../../lib/gallery';
+import { adminAlbum } from '../../../lib/albums';
+import { ArrowUpRight } from 'lucide-react';
+
+const album = Astro.params.id && await adminAlbum(Astro.params.id);
+if (!album) return Astro.rewrite('/404');
+const [photos, allCategories] = await Promise.all([albumPhotos(album.id, true), categories()]);
+const visible = album.status === 'published' && photos.some((photo) => photo.status === 'published');
+---
+<Admin title={album.title} section="fotografias">
+  <PageHeader title={album.title} back={{ href: '/admin', label: 'Álbuns', listKey: 'albuns:lista' }}>
+    <span slot="meta">{album.category_name} · {album.status === 'published' ? 'Publicado' : 'Rascunho'} · {photoCount(photos.length)}</span>
+    {visible && <a slot="actions" href={`/album/${album.slug}`} class={buttonVariants({ variant: 'outline' })}>Ver na galeria <ArrowUpRight aria-hidden="true" /></a>}
+  </PageHeader>
+
+  <div class="grid items-start gap-8 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div class="grid gap-5">
+      <AlbumForm client:load album={album} categories={allCategories} />
+      {!photos.length && <DeleteAlbum client:load album={album} />}
+    </div>
+
+    <section class="grid min-w-0 gap-6" aria-labelledby="fotografias-album">
+      <h2 id="fotografias-album" class="text-lg font-medium">Fotografias</h2>
+      <AlbumUpload client:load albumId={album.id} published={album.status === 'published'} />
+      {album.status === 'published' && !visible && <p class="text-sm text-quiet">O álbum aparece na galeria assim que tiver uma fotografia visível.</p>}
+      {photos.length > 0 && (
+        <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 2xl:grid-cols-4">
+          {photos.map((photo) => (
+            <li class="min-w-0">
+              <a href={`/admin/${photo.id}`} class="group grid gap-2 rounded-sm outline-offset-4">
+                <span class="grid aspect-square place-items-center bg-mat p-[7%]">
+                  {photo.status !== 'deleting' && (
+                    <img src={photoImage(photo.id, 'grelha', true)} alt="" width={photo.width} height={photo.height}
+                      loading="lazy" decoding="async" class="max-h-full max-w-full object-contain" />
+                  )}
+                </span>
+                <span class="truncate text-sm font-medium group-hover:underline group-hover:underline-offset-4">{photo.title}</span>
+                {photo.status !== 'published' && <span class="text-[13px] text-quiet">{statusLabels[photo.status]}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+</Admin>

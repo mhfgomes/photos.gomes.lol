@@ -2,47 +2,38 @@
 import Admin from '../../layouts/Admin.astro';
 import { PageHeader } from '../../components/admin/PageHeader';
 import { EmptyState } from '../../components/admin/admin-ui';
-import { PhotoLibrary, type LibraryFilters } from '../../components/admin/PhotoLibrary';
+import { AlbumLibrary, type LibraryFilters } from '../../components/admin/AlbumLibrary';
 import { buttonVariants } from '../../components/ui/button';
-import { adminPhotos, categories } from '../../lib/gallery';
+import { albumCount, categories } from '../../lib/gallery';
+import { listAlbums } from '../../lib/albums';
 import { Plus } from 'lucide-react';
 
-const [photos, allCategories] = await Promise.all([adminPhotos(), categories()]);
-const published = photos.filter((photo) => photo.status === 'published').length;
-const drafts = photos.length - published;
-
+const [albums, allCategories] = await Promise.all([listAlbums({ admin: true }), categories()]);
 const params = Astro.url.searchParams;
 const estado = params.get('estado');
 const categoria = params.get('categoria') ?? '';
 const initialFilters: LibraryFilters = {
-  estado: estado === 'publicadas' || estado === 'rascunhos' ? estado : 'todas',
+  estado: estado === 'publicados' || estado === 'publicadas' ? 'publicados' : estado === 'rascunhos' ? 'rascunhos' : 'todos',
   categoria: allCategories.some(({ slug }) => slug === categoria) ? categoria : '',
   q: (params.get('q') ?? '').slice(0, 120),
 };
 const primary = buttonVariants();
 ---
-<Admin title="Fotografias" section="fotografias">
-  <PageHeader title="Fotografias">
-    {photos.length > 0 && (
-      <span slot="meta" class="num">
-        {published === 1 ? '1 publicada' : `${published} publicadas`}, {drafts === 1 ? '1 rascunho' : `${drafts} rascunhos`}
-      </span>
-    )}
-    {allCategories.length > 0 && photos.length > 0 && (
-      <a slot="actions" href="/admin/nova" class={primary}><Plus aria-hidden="true" /> Adicionar fotografia</a>
-    )}
+<Admin title="Álbuns" section="fotografias">
+  <PageHeader title="Álbuns">
+    {albums.length > 0 && <span slot="meta" class="num">{albumCount(albums.length)}</span>}
+    {albums.length > 0 && <a slot="actions" href="/admin/nova" class={primary}><Plus aria-hidden="true" /> Novo álbum</a>}
   </PageHeader>
 
-  {photos.length > 0 ? (
-    <PhotoLibrary client:load photos={photos} categories={allCategories} initialFilters={initialFilters} />
+  {albums.length > 0 ? (
+    <AlbumLibrary client:load albums={albums} categories={allCategories} initialFilters={initialFilters} />
   ) : allCategories.length > 0 ? (
-    <EmptyState title="Ainda não há fotografias.">
-      <p>Cada fotografia fica como rascunho até a publicares, por isso podes rever a ficha com calma.</p>
-      <a slot="actions" href="/admin/nova" class={primary}><Plus aria-hidden="true" /> Adicionar a primeira fotografia</a>
+    <EmptyState title="Ainda não há álbuns.">
+      <a slot="actions" href="/admin/nova" class={primary}><Plus aria-hidden="true" /> Criar o primeiro álbum</a>
     </EmptyState>
   ) : (
     <EmptyState title="Começa por criar uma categoria.">
-      <p>Cada fotografia pertence a uma categoria, que aparece na navegação da galeria.</p>
+      <p>Cada álbum pertence a uma categoria da galeria.</p>
       <a slot="actions" href="/admin/categorias" class={primary}><Plus aria-hidden="true" /> Criar uma categoria</a>
     </EmptyState>
   )}

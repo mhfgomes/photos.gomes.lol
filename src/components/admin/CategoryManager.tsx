@@ -3,7 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { photoCount, photoImage, slugify, type Category } from '@/lib/photo';
+import { albumCount, photoImage, slugify, type Category } from '@/lib/photo';
 import { EmptyState, hint } from './admin-ui';
 import { ConfirmSubmit } from './ConfirmSubmit';
 import { useDirty } from './use-dirty';
@@ -69,10 +69,10 @@ function CategoryRow({ category }: { category: CategorySummary }) {
   }, [editing]);
 
   const detail = category.total === 0
-    ? 'Sem fotografias'
+    ? 'Sem álbuns'
     : category.published === category.total
-      ? `${photoCount(category.total)}, todas publicadas`
-      : `${photoCount(category.total)}, ${category.published} ${category.published === 1 ? 'publicada' : 'publicadas'}`;
+      ? `${albumCount(category.total)}, todos publicados`
+      : `${albumCount(category.total)}, ${category.published} ${category.published === 1 ? 'publicado' : 'publicados'}`;
 
   return (
     <li className="flex items-center gap-3 py-2 sm:gap-4">
@@ -109,7 +109,7 @@ function CategoryRow({ category }: { category: CategorySummary }) {
               <ConfirmSubmit
                 fields={{ action: 'delete-category', id: category.id }}
                 title={`Remover a categoria «${category.name}»?`}
-                description="Deixa de aparecer na navegação da galeria. Não tem fotografias associadas."
+                description="Deixa de aparecer na navegação da galeria. Não tem álbuns associados."
                 confirmLabel="Remover categoria"
               >
                 <Button type="button" variant="ghost" size="sm" aria-label={`Remover ${category.name}`}
@@ -161,13 +161,13 @@ export function CategoryManager({ categories }: { categories: CategorySummary[] 
             </ul>
             {categories.some(({ total }) => total > 0) && (
               <p id="remover-nota" className={`mt-3 ${hint}`}>
-                Só é possível remover categorias sem fotografias. Move-as para outra categoria ou apaga-as primeiro.
+                Só é possível remover categorias sem álbuns. Move-os para outra categoria ou apaga-os primeiro.
               </p>
             )}
           </>
         ) : (
           <EmptyState title="Ainda não há categorias.">
-            <p>Cria a primeira acima. As fotografias precisam de uma categoria para poderem ser adicionadas.</p>
+            <p>Cria a primeira acima. Os álbuns precisam de uma categoria para poderem ser adicionados.</p>
           </EmptyState>
         )}
       </section>

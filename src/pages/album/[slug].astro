@@ -1,0 +1,22 @@
+---
+import Site from '../../layouts/Site.astro';
+import { PhotoSequence } from '../../components/site/PhotoSequence';
+import { albumPhotos, monthYear, photoCount } from '../../lib/gallery';
+import { publishedAlbum } from '../../lib/albums';
+
+const album = Astro.params.slug && await publishedAlbum(Astro.params.slug);
+if (!album) return Astro.rewrite('/404');
+const photos = await albumPhotos(album.id);
+if (!photos.length) return Astro.rewrite('/404');
+---
+<Site title={album.title} current={album.category_slug} description={album.description || album.title}>
+  <header class="mb-12 grid gap-4 md:mb-20">
+    <a href={`/categoria/${album.category_slug}`} class="w-fit text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">
+      <span aria-hidden="true">←</span> {album.category_name}
+    </a>
+    <h1 class="text-[clamp(2.25rem,6vw,4.75rem)] leading-[0.95] font-[440] tracking-[-0.035em] [overflow-wrap:anywhere]">{album.title}</h1>
+    <p class="text-sm text-quiet">{[photoCount(photos.length), monthYear(album.published_at)].filter(Boolean).join(' · ')}</p>
+    {album.description && <p class="max-w-[62ch] whitespace-pre-line [overflow-wrap:anywhere]">{album.description}</p>}
+  </header>
+  <PhotoSequence photos={photos} showCategory={false} eagerCount={2} />
+</Site>

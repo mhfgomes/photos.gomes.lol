@@ -1,20 +1,18 @@
 import type { ReactNode } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { technicalFields, type Category, type Photo, type TechnicalField } from '@/lib/photo';
+import { technicalFields, type Album, type Photo, type TechnicalField } from '@/lib/photo';
 
-export type PhotoValues = Record<'title' | 'category' | 'caption' | 'alt' | TechnicalField, string> & {
+export type PhotoValues = Record<'title' | 'album' | 'alt' | TechnicalField, string> & {
   status: 'draft' | 'published';
 };
 
 export function initialValues(photo?: Photo): PhotoValues {
   return {
     title: photo?.title ?? '',
-    category: photo?.category_id ?? '',
-    caption: photo?.caption ?? '',
+    album: photo?.album_id ?? '',
     alt: photo?.alt ?? '',
     camera: photo?.camera ?? '',
     lens: photo?.lens ?? '',
@@ -43,13 +41,12 @@ function Group({ id, title, note, children }: { id: string; title: string; note?
 }
 
 export function PhotoFields({
-  categories, values, onChange, idPrefix, autoFilled,
+  albums, values, onChange, idPrefix,
 }: {
-  categories: Category[];
+  albums: Pick<Album, 'id' | 'title' | 'category_name'>[];
   values: PhotoValues;
   onChange: <K extends keyof PhotoValues>(name: K, value: PhotoValues[K]) => void;
   idPrefix: string;
-  autoFilled?: ReadonlySet<string>;
 }) {
   const id = (name: string) => `${idPrefix}-${name}`;
 
@@ -63,29 +60,22 @@ export function PhotoFields({
             onChange={(event) => onChange('title', event.target.value)} />
         </div>
         <div className="grid gap-2 sm:max-w-[18rem]">
-          <Label htmlFor={id('category')}>Categoria</Label>
-          <Select name="category" required value={values.category}
-            onValueChange={(value) => onChange('category', value)}>
-            <SelectTrigger id={id('category')} className="w-full"><SelectValue placeholder="Escolher categoria" /></SelectTrigger>
+          <Label htmlFor={id('album')}>Álbum</Label>
+          <Select name="album" required value={values.album}
+            onValueChange={(value) => onChange('album', value)}>
+            <SelectTrigger id={id('album')} className="w-full"><SelectValue placeholder="Escolher álbum" /></SelectTrigger>
             <SelectContent>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>
+              {albums.map((album) => (
+                <SelectItem key={album.id} value={album.id}>{album.title} · {album.category_name}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
       </Group>
 
-      <Group id={id('grupo-texto')} title="Texto" note="Ambos são opcionais.">
+      <Group id={id('grupo-acessibilidade')} title="Acessibilidade">
         <div className="grid gap-2">
-          <Label htmlFor={id('caption')}>Legenda</Label>
-          <Textarea id={id('caption')} name="caption" rows={4} maxLength={3000} value={values.caption}
-            aria-describedby={id('caption-hint')}
-            onChange={(event) => onChange('caption', event.target.value)} />
-          <p id={id('caption-hint')} className={hint}>Aparece por baixo da fotografia, na página da galeria.</p>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={id('alt')}>Descrição da imagem</Label>
+          <Label htmlFor={id('alt')}>Texto alternativo (opcional)</Label>
           <Input id={id('alt')} name="alt" maxLength={250} value={values.alt}
             aria-describedby={id('alt-hint')}
             onChange={(event) => onChange('alt', event.target.value)} />
@@ -99,7 +89,6 @@ export function PhotoFields({
             <div key={name} className="grid gap-2">
               <div className="flex items-baseline justify-between gap-2">
                 <Label htmlFor={id(name)}>{label}</Label>
-                {autoFilled?.has(name) && values[name] && <span className="text-xs text-quiet">Do EXIF</span>}
               </div>
               <Input id={id(name)} name={name} maxLength={150} value={values[name]} className="num"
                 onChange={(event) => onChange(name, event.target.value)} />
@@ -112,8 +101,8 @@ export function PhotoFields({
         <RadioGroup name="status" value={values.status} aria-labelledby={id('grupo-visibilidade')} className="gap-3 sm:grid-cols-2"
           onValueChange={(value) => onChange('status', value as PhotoValues['status'])}>
           {([
-            ['draft', 'Rascunho', 'Só aparece neste painel.'],
-            ['published', 'Publicada', 'Aparece na galeria e na categoria.'],
+            ['draft', 'Oculta', 'Só aparece neste painel.'],
+            ['published', 'Visível', 'Aparece na galeria quando o álbum é publicado.'],
           ] as const).map(([value, label, description]) => (
             <Label key={value} htmlFor={id(`status-${value}`)}
               className="cursor-pointer items-start gap-3 rounded-md border bg-card p-4 font-normal transition-colors hover:border-quiet has-[[data-state=checked]]:border-ink has-[[data-state=checked]]:shadow-[inset_0_0_0_1px_var(--ink)]">

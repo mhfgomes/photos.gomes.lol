@@ -7,6 +7,7 @@ import ClerkClient from '../components/admin/ClerkClient.astro';
 import { clerkEnabled } from '../lib/clerk';
 import { flashFrom } from '../lib/admin-messages';
 import { CircleAlert, CircleCheck, X } from 'lucide-react';
+import MobileNavigation from '../components/MobileNavigation.astro';
 
 interface Props {
   title: string;
@@ -17,7 +18,7 @@ const { title, section } = Astro.props;
 const { error, saved } = flashFrom(Astro.url);
 const usesClerk = clerkEnabled();
 const areas = [
-  { id: 'fotografias', label: 'Fotografias', href: '/admin' },
+  { id: 'fotografias', label: 'Álbuns', href: '/admin' },
   { id: 'categorias', label: 'Categorias', href: '/admin/categorias' },
   { id: 'equipamento', label: 'Equipamento', href: '/admin/equipamento' },
 ] as const;
@@ -36,16 +37,16 @@ const areas = [
   <body class="min-h-svh">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-3 focus:py-2">Saltar para o conteúdo</a>
     <header class="border-b">
-      <div class="mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-4 px-5 sm:gap-x-10 sm:px-8">
-        <a href="/admin" class="flex h-14 items-center gap-1.5 font-medium tracking-[-0.01em]">
-          Mário Gomes <span class="font-normal text-quiet">/ Painel</span>
+      <div class="mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-2 px-5 sm:gap-x-10 sm:px-8">
+        <a href="/admin" class="flex h-14 items-center gap-1.5 font-medium tracking-[-0.01em] whitespace-nowrap">
+          Mário Gomes <span class="sr-only font-normal text-quiet sm:not-sr-only">/ Painel</span>
         </a>
-        <nav aria-label="Áreas do painel" class="order-last -mx-5 w-[calc(100%+2.5rem)] border-t px-5 sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0">
-          <ul class="grid grid-cols-3 sm:flex sm:gap-8">
+        <nav aria-label="Áreas do painel" class="hidden sm:block">
+          <ul class="flex gap-8">
             {areas.map((area) => (
               <li>
                 <a href={area.href} aria-current={section === area.id ? 'page' : undefined}
-                  class="-mb-px flex h-12 items-center justify-center border-b-2 border-transparent text-quiet transition-colors hover:text-ink aria-[current=page]:border-ink aria-[current=page]:font-medium aria-[current=page]:text-ink sm:h-14">
+                  class="-mb-px flex h-14 items-center justify-center border-b-2 border-transparent text-quiet transition-colors hover:text-ink aria-[current=page]:border-ink aria-[current=page]:font-medium aria-[current=page]:text-ink">
                   {area.label}
                 </a>
               </li>
@@ -53,9 +54,13 @@ const areas = [
           </ul>
         </nav>
         <div class="ml-auto flex items-center gap-3 sm:gap-5">
-          <a href="/" data-astro-reload={usesClerk || undefined} class="text-sm text-quiet underline-offset-4 hover:text-ink hover:underline">Ver galeria</a>
+          <a href="/" data-astro-reload={usesClerk || undefined} class="hidden text-sm text-quiet underline-offset-4 hover:text-ink hover:underline sm:inline">Ver galeria</a>
           <ThemeControl />
         </div>
+        <MobileNavigation label="Áreas do painel" buttonLabel="Menu do painel" links={[
+          ...areas.map((area) => ({ ...area, current: section === area.id })),
+          { href: '/', label: 'Ver galeria', separated: true, reload: usesClerk },
+        ]} />
       </div>
     </header>
     <main id="conteudo" class="page-content mx-auto max-w-[84rem] px-5 pt-8 pb-24 sm:px-8 md:pt-12">

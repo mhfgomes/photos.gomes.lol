@@ -1,6 +1,10 @@
 // Mensagens de resultado do painel, passadas pela query string depois de um POST.
 
 export const savedMessages: Record<string, string> = {
+  'album-criado': 'Álbum criado. Já podes adicionar fotografias.',
+  'album-guardado': 'Álbum atualizado.',
+  'album-apagado': 'Álbum apagado.',
+  'fotos-album-adicionadas': 'Fotografias adicionadas ao álbum.',
   '1': 'Alterações guardadas.',
   'foto-adicionada': 'Fotografia adicionada.',
   'foto-guardada': 'Alterações guardadas.',

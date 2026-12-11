@@ -9,7 +9,7 @@ const summaries = await categorySummaries();
 <Admin title="Categorias" section="categorias">
   <PageHeader title="Categorias">
     <span slot="meta" class="block max-w-[60ch]">
-      Aparecem na navegação da galeria, por ordem alfabética. Só as que têm fotografias publicadas mostram conteúdo.
+      Aparecem na navegação da galeria, por ordem alfabética. Cada álbum pertence a uma categoria.
     </span>
   </PageHeader>
   <CategoryManager client:load categories={summaries} />

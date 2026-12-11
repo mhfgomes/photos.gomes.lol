@@ -21,6 +21,8 @@ function destination(form: FormData | null, error: string) {
   const filters = String(form?.get('lista') ?? '');
   const listPage = /^\?[\w=&%.+~-]{0,300}$/.test(filters) ? `${equipmentPage}${filters}` : equipmentPage;
   const created = String(form?.get('created') ?? '');
+  const album = String(form?.get('album') ?? '');
+  const albumPage = (albumId: string) => uuid.test(albumId) ? `/admin/album/${albumId}` : '/admin';
   const newPage = `${equipmentPage}/novo${/^[a-z]{1,20}$/.test(kind) ? `?tipo=${kind}` : ''}`;
   // «Adicionar e criar outro» volta ao formulário com o mesmo tipo; senão abre o equipamento criado.
   const afterCreate = form?.get('depois') === 'outro' || !uuid.test(created)
@@ -28,9 +30,12 @@ function destination(form: FormData | null, error: string) {
       'guardado', 'equipamento-adicionado')
     : withMessage(`${equipmentPage}/${created}?vista=fotos`, 'guardado', 'equipamento-adicionado');
   const [failure, success] = ({
-    'add-photo': ['/admin/nova', '/admin?guardado=foto-adicionada'],
+    'save-album': id ? [albumPage(id), withMessage(albumPage(id), 'guardado', 'album-guardado')]
+      : ['/admin/nova', withMessage(albumPage(created), 'guardado', 'album-criado')],
+    'delete-album': [albumPage(id), '/admin?guardado=album-apagado'],
+    'add-photo': [albumPage(album), withMessage(albumPage(album), 'guardado', 'foto-adicionada')],
     'edit-photo': [photoPage, withMessage(photoPage, 'guardado', 'foto-guardada')],
-    'delete-photo': [photoPage, '/admin?guardado=foto-apagada'],
+    'delete-photo': [photoPage, withMessage(albumPage(album), 'guardado', 'foto-apagada')],
     'save-category': ['/admin/categorias',
       `/admin/categorias?guardado=${id ? 'categoria-renomeada' : 'categoria-criada'}`],
     'delete-category': ['/admin/categorias', '/admin/categorias?guardado=categoria-removida'],

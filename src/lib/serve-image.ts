@@ -10,9 +10,9 @@ export async function serveImage({ params }: APIContext, admin = false) {
   const variant = variants.find((name) => `${name}.webp` === params.variant);
   if (!id || !variant) return missing();
 
-  const photo = await env.DB.prepare('SELECT status FROM photos WHERE id = ?')
+  const photo = await env.DB.prepare(`SELECT status FROM ${admin ? 'photos' : 'public_photos'} WHERE id = ?`)
     .bind(id).first<{ status: string }>();
-  if (!photo || photo.status === 'deleting' || (photo.status !== 'published' && !admin)) {
+  if (!photo || photo.status === 'deleting') {
     return missing();
   }
 
