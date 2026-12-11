@@ -37,6 +37,18 @@ npm run build
    ```
 6. Abre o domínio e confirma que a galeria é pública e o painel pede autenticação.
 
+### Mudar o painel para Clerk
+
+1. No Clerk, configura a instância de produção e confirma os registos DNS indicados para o domínio. Configura o método de entrada que preferires e limita os registos às contas autorizadas. Na lista de utilizadores, copia o ID `user_…` da conta que pode gerir o site.
+2. Em `wrangler.production.jsonc`, define `ADMIN_AUTH_PROVIDER` como `clerk` e acrescenta `CLERK_ADMIN_USER_ID` e `CLERK_PUBLISHABLE_KEY` (`pk_live_…`) às variáveis. A chave secreta `sk_live_…` entra como secret do Worker.
+   ```sh
+   npx wrangler secret put CLERK_SECRET_KEY --config wrangler.production.jsonc
+   PHOTOS_WRANGLER_CONFIG=wrangler.production.jsonc npm run deploy
+   ```
+3. Entra em `/admin/entrar` com a conta autorizada e confirma que o Clerk abre o painel. Depois de o login funcionar, retira do Cloudflare Access os destinos do painel. Verifica em janela privada que `/admin` redireciona para o Clerk e que a raiz continua pública.
+
+Para testar Clerk localmente, copia `.env.example` para `.dev.vars`, ativa as quatro variáveis do exemplo com as chaves de desenvolvimento e reinicia o servidor.
+
 ## O painel
 
 O painel tem duas áreas: **Fotografias** (`/admin`, com filtros por estado, categoria e título guardados no endereço; `/admin/nova` para adicionar; `/admin/<id>` para editar) e **Categorias** (`/admin/categorias`, para criar, mudar o nome e remover). O tema claro ou escuro segue o sistema até escolheres outro no seletor do cabeçalho; a escolha fica guardada no browser.

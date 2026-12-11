@@ -1,0 +1,24 @@
+---
+import { clerkConfig, clerkEnabled } from '../../lib/clerk';
+
+interface Props {
+  signIn?: boolean;
+  returnTo?: string;
+}
+
+const { signIn = false, returnTo = '/admin' } = Astro.props;
+const config = clerkEnabled() ? clerkConfig() : null;
+---
+{config && (
+  <div data-clerk-client data-frontend={config.frontend} data-publishable-key={config.publishableKey}
+    data-return-to={returnTo} class={signIn ? 'grid justify-items-center gap-3' : 'contents'}>
+    {signIn && <div data-clerk-sign-in></div>}
+    <p data-clerk-status role="status" class="text-sm text-quiet" hidden={!signIn}>
+      {signIn ? 'A carregar o início de sessão…' : ''}
+    </p>
+  </div>
+)}
+
+<script>
+  import '../../scripts/clerk-browser';
+</script>
